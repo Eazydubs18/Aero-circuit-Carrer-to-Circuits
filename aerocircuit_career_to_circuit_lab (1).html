@@ -1,0 +1,2706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AeroCircuit — Career to Circuit Lab</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@0.263.1"></script>
+    <!-- Three.js r128 (Global build, zero ES-module CORS issues on GitHub Pages) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- GLTFLoader for optional Fusion 360 / Arduino .glb models -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        aero: {
+                            950: '#e6e4e0',
+                            900: '#ebe9e4',
+                            800: '#f7f6f2',
+                            700: '#d1cdc6',
+                        },
+                        cad: {
+                            bg: '#e6e4e0',
+                            panel: '#ebe9e4',
+                            card: '#f7f6f2',
+                            border: '#d1cdc6',
+                            text: '#2b2a27',
+                            muted: '#635f59',
+                            orange: '#d96b27',
+                            blue: '#3b6ea5',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom subtle scrollbars for split-screen panels */
+        .panel-scroll::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .panel-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .panel-scroll::-webkit-scrollbar-thumb {
+            background: rgba(99, 95, 89, 0.3);
+            border-radius: 9999px;
+        }
+        .panel-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(217, 107, 39, 0.65);
+        }
+        .accordion-content {
+            display: grid;
+            grid-template-rows: 0fr;
+            transition: grid-template-rows 0.25s ease-out;
+        }
+        .accordion-content.open {
+            grid-template-rows: 1fr;
+        }
+        .accordion-inner {
+            overflow: hidden;
+        }
+        canvas#scene3d {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+            cursor: grab;
+        }
+        canvas#scene3d:active {
+            cursor: grabbing;
+        }
+        /* Fusion 360 warm gray-to-tan CAD backdrop fallback */
+        .cad-viewport {
+            background: linear-gradient(180deg, #dcdad5 0%, #e8dfd1 62%, #d8cec0 100%);
+        }
+        .wire-row.wire-active { border-color: #d96b27; background: rgba(217,107,39,0.10); box-shadow: 0 0 0 1px rgba(217,107,39,0.35); }
+    </style>
+</head>
+<body class="bg-[#e6e4e0] text-[#2b2a27] min-h-screen lg:h-screen lg:overflow-hidden flex flex-col transition-colors duration-300">
+
+    <!-- Top Sleek Navigation Bar -->
+    <header class="flex-shrink-0 h-14 sm:h-16 px-4 sm:px-5 bg-[#f7f6f2]/95 backdrop-blur-md border-b border-[#d1cdc6] flex items-center justify-between z-30">
+        <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#d96b27] to-[#b85318] flex items-center justify-center text-white shadow-md shadow-[#d96b27]/25 flex-shrink-0">
+                <i data-lucide="plane" class="w-5 h-5"></i>
+            </div>
+            <div class="min-w-0">
+                <h1 class="font-bold text-sm sm:text-base tracking-tight truncate text-[#2b2a27]">
+                    Aero<span class="text-[#d96b27]">Circuit</span>
+                    <span class="hidden sm:inline font-medium text-[#635f59]"> — Career to Circuit Lab</span>
+                </h1>
+                <div class="flex items-center gap-2 text-[10px] font-mono text-[#635f59]">
+                    <span class="inline-flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
+                        Fusion CAD Studio • GitHub Pages Ready
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <button onclick="openGithubModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#ebe9e4] hover:bg-[#e1ddd6] text-[#2b2a27] border border-[#d1cdc6] transition cursor-pointer">
+                <i data-lucide="github" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">Host on GitHub Pages</span>
+                <span class="sm:hidden">Deploy</span>
+            </button>
+            <button id="themeToggle" aria-label="Toggle workspace contrast" title="Workspace theme" class="p-2 rounded-lg bg-[#ebe9e4] hover:bg-[#e1ddd6] text-[#635f59] border border-[#d1cdc6] transition cursor-pointer">
+                <i data-lucide="palette" class="w-4 h-4 text-[#d96b27]"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Full-Viewport Split-Screen Container -->
+    <!-- On mobile: stacks 3D viewer on top (order-1), career selector below (order-2) -->
+    <!-- On desktop (lg): side-by-side split-screen (left ~43%, right ~57%) -->
+    <div class="flex-1 flex flex-col lg:flex-row lg:overflow-hidden">
+
+        <!-- LEFT PANEL: Career & Project Explorer (~43% width on desktop, independently scrollable) -->
+        <aside class="order-2 lg:order-1 w-full lg:w-[43%] xl:w-[40%] lg:h-full overflow-y-auto panel-scroll border-t lg:border-t-0 lg:border-r border-[#d1cdc6] bg-[#ebe9e4] p-4 sm:p-5 flex flex-col gap-4">
+
+            <!-- Search Bar -->
+            <div class="relative">
+                <i data-lucide="search" class="w-4 h-4 text-[#635f59] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input
+                    type="text"
+                    id="searchInput"
+                    placeholder="Search aviation specialties, projects, or sensors..."
+                    class="w-full pl-10 pr-9 py-2.5 rounded-xl bg-[#f7f6f2] border border-[#d1cdc6] text-sm text-[#2b2a27] placeholder-[#635f59]/80 focus:outline-none focus:ring-2 focus:ring-[#d96b27]/60 focus:border-[#d96b27] transition"
+                >
+                <button id="clearSearch" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#635f59] hover:text-[#2b2a27] cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Category Filter Pills -->
+            <div class="flex flex-wrap gap-1.5" id="categoryFilters">
+                <!-- Rendered by JS -->
+            </div>
+
+            <!-- Platform Filter Pills -->
+            <div class="flex items-center gap-1.5 flex-wrap pb-2 border-b border-[#d1cdc6]">
+                <span class="text-[10px] font-mono uppercase tracking-wider text-[#635f59] mr-1">Board:</span>
+                <div class="flex flex-wrap gap-1.5" id="platformFilters">
+                    <!-- Rendered by JS -->
+                </div>
+            </div>
+
+            <!-- Career Accordion List -->
+            <div id="careerList" class="space-y-2.5 pb-6">
+                <!-- Rendered by JS -->
+            </div>
+
+            <!-- Empty state -->
+            <div id="emptyCareers" class="hidden text-center py-10 px-4 rounded-2xl border border-dashed border-[#d1cdc6] bg-[#f7f6f2]/60 text-[#635f59] text-sm">
+                <i data-lucide="radar" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
+                <p>No aviation specialties or projects match your filter.</p>
+                <button onclick="resetAllFilters()" class="mt-3 px-3 py-1.5 rounded-lg bg-[#d96b27] hover:bg-[#c05c1f] text-white text-xs font-medium cursor-pointer">
+                    Reset Filters
+                </button>
+            </div>
+        </aside>
+
+        <!-- RIGHT PANEL: Interactive 3D Viewer + Tabbed Specs/BOM/Steps Drawer (~57% width on desktop) -->
+        <main class="order-1 lg:order-2 w-full lg:w-[57%] xl:w-[60%] flex flex-col lg:h-full bg-[#e6e4e0] overflow-hidden">
+
+            <!-- 3D Viewport Area -->
+            <div class="relative w-full h-[360px] sm:h-[430px] lg:h-[62%] cad-viewport overflow-hidden select-none">
+                <canvas id="scene3d"></canvas>
+
+                <!-- Top-Left HUD Overlay -->
+                <div class="absolute top-3 left-3 sm:top-4 sm:left-4 pointer-events-none max-w-[75%] px-3 py-2 rounded-xl bg-[#f7f6f2]/85 border border-[#d1cdc6] backdrop-blur-md shadow-sm">
+                    <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[#d96b27]/15 text-[#d96b27] border border-[#d96b27]/30 mb-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#d96b27] animate-pulse"></span>
+                        <span id="hudBadge">INTERACTIVE 3D PREVIEW</span>
+                    </div>
+                    <h2 id="hudProjectTitle" class="text-sm sm:text-base font-bold text-[#2b2a27] leading-tight">
+                        DIY Digital Altimeter
+                    </h2>
+                    <p id="hudCareerName" class="text-[11px] font-mono text-[#635f59] mt-0.5">
+                        Avionics Technician • BMP280 + OLED
+                    </p>
+                </div>
+
+                <!-- Top-Right Mini Hint -->
+                <div class="hidden sm:flex absolute top-4 right-4 pointer-events-none items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#f7f6f2]/85 border border-[#d1cdc6] text-[10px] font-mono text-[#635f59] backdrop-blur-md shadow-sm">
+                    <i data-lucide="move-3d" class="w-3.5 h-3.5 text-[#d96b27]"></i>
+                    Drag to orbit • Scroll to zoom
+                </div>
+
+                <!-- Bottom 3D Controls Toolbar -->
+                <div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 sm:gap-1.5 px-2 py-1.5 rounded-2xl bg-[#f7f6f2]/92 border border-[#d1cdc6] backdrop-blur-md shadow-lg max-w-[96%] overflow-x-auto">
+                    <button id="btnAutoRotate" onclick="toggleAutoRotate()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-medium bg-[#d96b27]/15 text-[#b85318] border border-[#d96b27]/40 transition whitespace-nowrap cursor-pointer">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        <span>Rotate</span>
+                    </button>
+                    <button id="btnExplode" onclick="toggleExplodedView()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-medium text-[#635f59] hover:bg-[#e6e4e0] hover:text-[#2b2a27] border border-transparent transition whitespace-nowrap cursor-pointer">
+                        <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+                        <span>Explode</span>
+                    </button>
+                    <button id="btnWireframe" onclick="toggleWireframe()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-medium text-[#635f59] hover:bg-[#e6e4e0] hover:text-[#2b2a27] border border-transparent transition whitespace-nowrap cursor-pointer">
+                        <i data-lucide="box" class="w-3.5 h-3.5"></i>
+                        <span>X-Ray</span>
+                    </button>
+                    <button id="btnLabels" onclick="toggleLabels()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-medium bg-emerald-600/15 text-emerald-800 border border-emerald-600/40 transition whitespace-nowrap cursor-pointer">
+                        <i data-lucide="tag" class="w-3.5 h-3.5"></i>
+                        <span>Labels</span>
+                    </button>
+                    <button id="btnAnimate" onclick="toggleAnimation()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-medium bg-[#3b6ea5]/15 text-[#2d5785] border border-[#3b6ea5]/40 transition whitespace-nowrap cursor-pointer">
+                        <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                        <span>Sim On</span>
+                    </button>
+                    <button onclick="resetCameraView()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-medium text-[#635f59] hover:bg-[#e6e4e0] hover:text-[#2b2a27] border border-transparent transition whitespace-nowrap cursor-pointer" title="Reset Camera">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                        <span class="hidden sm:inline">Reset</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Bottom Tabbed Drawer: Specs, Parts List (BOM), Build Steps -->
+            <div class="flex-1 flex flex-col min-h-[260px] lg:h-[38%] bg-[#f7f6f2]/95 border-t border-[#d1cdc6]">
+                <!-- Tab Buttons -->
+                <div class="flex-shrink-0 flex items-center gap-1 px-4 pt-2 border-b border-[#d1cdc6] overflow-x-auto bg-[#ebe9e4]/60">
+                    <button onclick="switchTab('specs')" id="tab-specs" class="tab-btn px-3 py-2 text-xs font-semibold border-b-2 border-[#d96b27] text-[#d96b27] whitespace-nowrap cursor-pointer">
+                        3D Controls & Specs
+                    </button>
+                    <button onclick="switchTab('wiring')" id="tab-wiring" class="tab-btn px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-[#635f59] hover:text-[#2b2a27] whitespace-nowrap cursor-pointer">
+                        Wiring Guide
+                    </button>
+                    <button onclick="switchTab('bom')" id="tab-bom" class="tab-btn px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-[#635f59] hover:text-[#2b2a27] whitespace-nowrap cursor-pointer">
+                        Parts List (BOM)
+                    </button>
+                    <button onclick="switchTab('steps')" id="tab-steps" class="tab-btn px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-[#635f59] hover:text-[#2b2a27] whitespace-nowrap cursor-pointer">
+                        Build Steps <span id="stepsProgressBadge" class="ml-1 px-1.5 py-0.5 text-[10px] font-mono rounded-full bg-[#3b6ea5]/15 text-[#2d5785]">0/3</span>
+                    </button>
+                </div>
+
+                <!-- Tab Content Container (Scrollable) -->
+                <div class="flex-1 overflow-y-auto panel-scroll p-4 text-sm">
+                    <div id="tabContent-specs"></div>
+                    <div id="tabContent-wiring" class="hidden"></div>
+                    <div id="tabContent-bom" class="hidden"></div>
+                    <div id="tabContent-steps" class="hidden"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- GitHub Pages Deployment Modal -->
+    <div id="githubModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-[#2b2a27]/50 backdrop-blur-sm">
+        <div class="bg-[#f7f6f2] border border-[#d1cdc6] rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-[#d1cdc6] bg-[#ebe9e4] flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-[#2b2a27] text-[#f7f6f2] flex items-center justify-center">
+                        <i data-lucide="github" class="w-4 h-4"></i>
+                    </div>
+                    <h3 class="font-bold text-base text-[#2b2a27]">Host Free on GitHub Pages</h3>
+                </div>
+                <button onclick="closeGithubModal()" class="p-1.5 rounded-lg text-[#635f59] hover:bg-[#e1ddd6] cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4 text-sm text-[#635f59]">
+                <p>This entire AeroCircuit 3D app is <strong>one single HTML file</strong> using global CDN scripts (no build step, no CORS issues).</p>
+                <div class="flex gap-3">
+                    <span class="flex-shrink-0 w-6 h-6 rounded-full bg-[#d96b27]/15 text-[#d96b27] font-mono font-bold text-xs flex items-center justify-center">1</span>
+                    <p>Create a public repository on GitHub (e.g., <code class="font-mono text-xs px-1 py-0.5 rounded bg-[#ebe9e4] text-[#2b2a27]">aerocircuit-lab</code>).</p>
+                </div>
+                <div class="flex gap-3">
+                    <span class="flex-shrink-0 w-6 h-6 rounded-full bg-[#d96b27]/15 text-[#d96b27] font-mono font-bold text-xs flex items-center justify-center">2</span>
+                    <p>Upload this file named <code class="font-mono text-xs px-1 py-0.5 rounded bg-[#ebe9e4] text-[#2b2a27]">index.html</code> and commit to the <strong>main</strong> branch.</p>
+                </div>
+                <div class="flex gap-3">
+                    <span class="flex-shrink-0 w-6 h-6 rounded-full bg-[#d96b27]/15 text-[#d96b27] font-mono font-bold text-xs flex items-center justify-center">3</span>
+                    <p>Open <strong>Settings → Pages</strong>, select <strong>main</strong> branch + <strong>/ (root)</strong>, and click <strong>Save</strong>. Your live 3D app launches in ~60 seconds!</p>
+                </div>
+            </div>
+            <div class="px-6 py-3 bg-[#ebe9e4] border-t border-[#d1cdc6] flex justify-end">
+                <button onclick="closeGithubModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#d96b27] hover:bg-[#c05c1f] text-white cursor-pointer">
+                    Got It
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =====================================================================
+        // 1. CAREER & PROJECT DATABASE (Aviation-First Focus)
+        // =====================================================================
+        const CAREERS = [
+            {
+                id: "avionics",
+                name: "Avionics Technician",
+                category: "Aviation Specialties",
+                icon: "cpu",
+                accent: "from-cyan-500 to-blue-600",
+                desc: "Maintain and calibrate aircraft flight instruments, radios, altimeters, and navigation sensors.",
+                projects: [
+                    {
+                        id: "altimeter",
+                        title: "DIY Digital Altimeter (BMP280 + OLED)",
+                        platform: "Arduino",
+                        difficulty: "Easy",
+                        cost: "~$16",
+                        time: "1.5 hrs",
+                        modelType: "altimeter",
+                        oledLines: ["ALT: 1240 ft", "QNH: 29.92", "TEMP: 18.4 C"],
+                        summary: "Uses a barometric pressure sensor to compute real-time altitude just like an aircraft's pressure altimeter, shown on a crisp OLED screen.",
+                        bom: [
+                            { part: "Arduino Nano / Uno", qty: "1", note: "Main microcontroller" },
+                            { part: "BMP280 Barometric Sensor", qty: "1", note: "I2C pressure & temp" },
+                            { part: "0.96\" I2C OLED Display", qty: "1", note: "128x64 cyan/white" },
+                            { part: "Half-Size Breadboard & Jumpers", qty: "1 set", note: "Solderless assembly" }
+                        ],
+                        steps: [
+                            "Place the Arduino Nano and BMP280 sensor onto the breadboard power rails (3.3V / GND).",
+                            "Wire both the OLED screen and BMP280 to the I2C bus (SDA → A4, SCL → A5).",
+                            "Upload the Adafruit BMP280 + SSD1306 sketch to read pressure and display altitude in feet.",
+                            "Test by gently lifting the breadboard or riding an elevator to watch the altitude climb!"
+                        ],
+                        skills: ["I2C Bus", "Barometric Physics", "Flight Instruments"]
+                    },
+                    {
+                        id: "vhf-meter",
+                        title: "VHF Airband Signal Strength Meter",
+                        platform: "ESP32",
+                        difficulty: "Intermediate",
+                        cost: "~$18",
+                        time: "2 hrs",
+                        modelType: "signal_meter",
+                        oledLines: ["FREQ: 118.60", "RSSI: -62 dBm", "ATC TOWER OK"],
+                        summary: "Simulates an RF signal strength indicator (S-meter) with an LED bar graph and OLED readout to teach how aircraft radios measure link quality.",
+                        bom: [
+                            { part: "ESP32 Dev Board", qty: "1", note: "Built-in ADC & Wi-Fi RSSI" },
+                            { part: "0.96\" OLED Display", qty: "1", note: "Shows dBm & frequency" },
+                            { part: "5-LED Bar (Green/Yellow/Red)", qty: "5", note: "Signal strength gauge" },
+                            { part: "220Ω Resistors", qty: "5", note: "Current limiting" }
+                        ],
+                        steps: [
+                            "Mount the ESP32 and line up 5 LEDs on the breadboard from weak (red) to strong (green).",
+                            "Wire each LED through a 220Ω resistor to GPIO pins 12, 13, 14, 26, and 27.",
+                            "Use the ESP32's analog input or Wi-Fi RSSI demo to drive the OLED readout and LED bar."
+                        ],
+                        skills: ["RF Signal Basics", "RSSI / dBm", "LED Bar Graphs"]
+                    }
+                ]
+            },
+            {
+                id: "pilot",
+                name: "Pilot / Flight Operations",
+                category: "Aviation Specialties",
+                icon: "compass",
+                accent: "from-sky-500 to-indigo-600",
+                desc: "Understand attitude instruments, aircraft lighting standards, and cockpit spatial orientation.",
+                projects: [
+                    {
+                        id: "strobe-beacon",
+                        title: "Pocket Strobe & Nav Light Beacon",
+                        platform: "No-Code/555",
+                        difficulty: "Beginner",
+                        cost: "~$10",
+                        time: "45 mins",
+                        modelType: "beacon",
+                        oledLines: ["NAV: RED/GRN", "STROBE: ON", "MODE: NIGHT"],
+                        summary: "Replicates real FAA aircraft lighting: port red, starboard green, and a flashing white anti-collision strobe driven by a classic 555 timer.",
+                        bom: [
+                            { part: "NE555 Timer IC", qty: "1", note: "Generates strobe pulse" },
+                            { part: "High-Brightness LEDs (Red, Green, White)", qty: "3", note: "Nav + Strobe lights" },
+                            { part: "10µF Capacitor & 10kΩ/47kΩ Resistors", qty: "1 set", note: "Sets flash rate" },
+                            { part: "Mini Breadboard + 9V Battery Clip", qty: "1", note: "Portable power" },
+                            { part: "9V Battery", qty: "1", note: "Powers the whole circuit" },
+                            { part: "470Ω Resistors", qty: "3", note: "One per LED (current limiting)" }
+                        ],
+                        steps: [
+                            "Insert the 555 timer IC across the center gap of the breadboard.",
+                            "Build the timing network: R1 (10kΩ) from +9V to pin 7, R2 (47kΩ) from pin 7 to pin 6, pin 6 tied to pin 2, and the 10µF capacitor from pin 2 to ground. This gives a flash rate of about 1.4 Hz.",
+                            "Wire pins 8 and 4 to +9V and pin 1 to ground. Connect the Red (left wing) and Green (right wing) LEDs so they stay on, and the White strobe LED to pin 3. Every LED gets its own 470Ω resistor."
+                        ],
+                        skills: ["555 Timers", "FAA Nav Lighting", "RC Circuits"]
+                    },
+                    {
+                        id: "artificial-horizon",
+                        title: "Mini Artificial Horizon (MPU-6050)",
+                        platform: "Arduino",
+                        difficulty: "Easy",
+                        cost: "~$17",
+                        time: "1.5 hrs",
+                        modelType: "horizon",
+                        oledLines: ["PITCH: +4.2°", "ROLL:  -1.8°", "HDG:  270°"],
+                        summary: "A live pitch-and-roll attitude indicator built with a 6-axis gyro/accelerometer that tilts the horizon line as you bank the board.",
+                        bom: [
+                            { part: "Arduino Nano / Uno", qty: "1", note: "Reads sensor angles" },
+                            { part: "MPU-6050 Gyro + Accelerometer", qty: "1", note: "I2C 6-axis IMU" },
+                            { part: "0.96\" OLED Display", qty: "1", note: "Draws horizon bar" },
+                            { part: "Breadboard & Jumper Wires", qty: "1 set", note: "Easy wiring" }
+                        ],
+                        steps: [
+                            "Place the MPU-6050 flat on the breadboard aligned with the front edge.",
+                            "Wire SDA/SCL of both the MPU-6050 and OLED display to A4 and A5.",
+                            "Flash the attitude indicator sketch and tilt your board forward/back and left/right!"
+                        ],
+                        skills: ["Gyroscopes (IMU)", "Pitch & Roll", "Flight HUDs"]
+                    }
+                ]
+            },
+            {
+                id: "maintenance",
+                name: "Aircraft Maintenance / A&P",
+                category: "Aviation Specialties",
+                icon: "wrench",
+                accent: "from-amber-500 to-orange-600",
+                desc: "Build diagnostic inspection tools used by Airframe & Powerplant ground crew technicians.",
+                projects: [
+                    {
+                        id: "crack-tester",
+                        title: "Ultrasonic Airframe Distance Tester",
+                        platform: "Arduino",
+                        difficulty: "Easy",
+                        cost: "~$14",
+                        time: "1 hr",
+                        modelType: "ultrasonic",
+                        oledLines: ["DIST: 14.2 cm", "CLEAR: PASS", "SCAN: ACTIVE"],
+                        summary: "Simulates non-destructive ultrasonic inspection (NDT) by measuring panel clearances and detecting surface anomalies without contact.",
+                        bom: [
+                            { part: "Arduino Nano / Uno", qty: "1", note: "Calculates echo time" },
+                            { part: "HC-SR04 Ultrasonic Sensor", qty: "1", note: "Twin TX/RX cylinders" },
+                            { part: "0.96\" OLED or Buzzer", qty: "1", note: "Pass/Fail alert" },
+                            { part: "Green & Red Status LEDs", qty: "2", note: "Inspection indicator" },
+                            { part: "220Ω Resistors", qty: "2", note: "One per status LED" }
+                        ],
+                        steps: [
+                            "Mount the HC-SR04 facing outward from the edge of the breadboard.",
+                            "Connect Trig → D9, Echo → D10, and status LEDs to D6/D7.",
+                            "Sweep a flat surface in front of the sensor to verify distance accuracy to 0.3 cm."
+                        ],
+                        skills: ["Ultrasonic NDT", "Time-of-Flight", "Clearance QA"]
+                    },
+                    {
+                        id: "battery-monitor",
+                        title: "Ground Crew Battery Health Monitor",
+                        platform: "Raspberry Pi Pico",
+                        difficulty: "Easy",
+                        cost: "~$15",
+                        time: "1.5 hrs",
+                        modelType: "battery_monitor",
+                        oledLines: ["VOLT: 12.6 V", "CELL: GOOD", "LOAD: 0.4 A"],
+                        summary: "Monitors DC battery voltage using a safe voltage divider and warns ground crew before voltage drops below safe pre-flight levels.",
+                        bom: [
+                            { part: "Raspberry Pi Pico", qty: "1", note: "MicroPython ADC reader" },
+                            { part: "100kΩ & 22kΩ Resistors", qty: "2", note: "Safe voltage divider" },
+                            { part: "0.96\" OLED Display", qty: "1", note: "Voltage readout" },
+                            { part: "Green/Yellow/Red LEDs", qty: "3", note: "Health indicator" },
+                            { part: "220Ω Resistors", qty: "3", note: "One per status LED" },
+                            { part: "12V Battery or 8×AA Pack", qty: "1", note: "The battery being monitored" }
+                        ],
+                        steps: [
+                            "Build a voltage divider so the input stays safely under the Pico's 3.3V ADC max.",
+                            "Connect the midpoint of the divider to GP26 (ADC0). Wire the LEDs (each through 220Ω) to GP13, GP14 and GP15.",
+                            "Run MicroPython to calculate actual battery voltage and light the status LEDs."
+                        ],
+                        skills: ["Voltage Dividers", "ADC Calibration", "Avionics Power"]
+                    }
+                ]
+            },
+            {
+                id: "atc",
+                name: "Air Traffic Controller",
+                category: "Aviation Specialties",
+                icon: "radar",
+                accent: "from-emerald-500 to-teal-600",
+                desc: "Simulate sweeping radar scopes, runway approach lighting, and safe aircraft separation.",
+                projects: [
+                    {
+                        id: "radar-sweep",
+                        title: "Ultrasonic Radar Sweep Display",
+                        platform: "Arduino",
+                        difficulty: "Intermediate",
+                        cost: "~$20",
+                        time: "2 hrs",
+                        modelType: "radar",
+                        oledLines: ["HDG: 045°", "RNG: 1.8 NM", "TRK: LOCKED"],
+                        summary: "Mounts an ultrasonic sensor on a rotating micro servo to sweep a 180° sector and spot nearby 'aircraft' obstacles.",
+                        bom: [
+                            { part: "Arduino Nano / Uno", qty: "1", note: "Drives servo + sensor" },
+                            { part: "SG90 Micro Servo", qty: "1", note: "180° radar sweep" },
+                            { part: "HC-SR04 Ultrasonic Sensor", qty: "1", note: "Target detection" },
+                            { part: "0.96\" OLED Display", qty: "1", note: "Displays heading & range" }
+                        ],
+                        steps: [
+                            "Attach the HC-SR04 gently to the top of the SG90 servo horn.",
+                            "Wire the servo signal pin to D6 and ultrasonic Trig/Echo to D9/D10.",
+                            "Sweep the servo back and forth from 15° to 165° while logging target hits."
+                        ],
+                        skills: ["Radar Sweeps", "Servo PWM", "Polar Coordinates"]
+                    },
+                    {
+                        id: "papi-lights",
+                        title: "LED Runway PAPI Light Simulator",
+                        platform: "Arduino",
+                        difficulty: "Beginner",
+                        cost: "~$12",
+                        time: "1 hr",
+                        modelType: "papi",
+                        oledLines: ["GLIDESLOPE:", "2 WHT / 2 RED", "ON PATH 3.0°"],
+                        summary: "Recreates the real runway Precision Approach Path Indicator (PAPI): 4 lights showing pilots if they are too high, too low, or on a 3° glide slope.",
+                        bom: [
+                            { part: "4 Bright LEDs (2 White, 2 Red)", qty: "4", note: "Classic 4-light PAPI bar" },
+                            { part: "10kΩ Potentiometer", qty: "1", note: "Simulates pilot altitude" },
+                            { part: "Arduino Nano / Uno", qty: "1", note: "Switches white/red ratio" },
+                            { part: "Breadboard & Resistors", qty: "1 set", note: "Solderless build" }
+                        ],
+                        steps: [
+                            "Line up four LEDs evenly along the front edge of your breadboard.",
+                            "Use the potentiometer knob to simulate an approaching airplane going high or low.",
+                            "Observe the pilot mnemonic: 'White on white, fly all night. Red on red, you're dead!'"
+                        ],
+                        skills: ["PAPI Glideslope", "Runway Lighting", "Analog Thresholds"]
+                    }
+                ]
+            },
+            {
+                id: "aerospace",
+                name: "Aerospace / Aerodynamics",
+                category: "Aviation Specialties",
+                icon: "wind",
+                accent: "from-violet-500 to-purple-600",
+                desc: "Measure airflow, wind speed, rocket apogee, and flight performance data.",
+                projects: [
+                    {
+                        id: "pitot-anemometer",
+                        title: "Desktop Pitot-Tube Wind Sensor",
+                        platform: "Raspberry Pi Pico",
+                        difficulty: "Easy",
+                        cost: "~$15",
+                        time: "1.5 hrs",
+                        modelType: "anemometer",
+                        oledLines: ["AIRSPD: 14 kt", "RPM:   420", "WIND:  CALM"],
+                        summary: "Spinning cup rotor paired with a Hall effect sensor measures airspeed and RPM, mirroring how wind tunnels and aircraft pitot systems track flow.",
+                        bom: [
+                            { part: "Raspberry Pi Pico", qty: "1", note: "Counts RPM pulses" },
+                            { part: "Hall Effect Sensor + Magnet", qty: "1", note: "Contactless rotation" },
+                            { part: "0.96\" OLED Display", qty: "1", note: "Shows knots / MPH" },
+                            { part: "Straws & Mini Cups", qty: "3", note: "Lightweight rotor" }
+                        ],
+                        steps: [
+                            "Build a balanced 3-cup rotor that spins freely on a vertical pin.",
+                            "Glue a tiny magnet beneath the hub and position the Hall sensor nearby. Wire its VCC to VBUS, GND to ground and OUT to GP15, with the pull-up turned on in code.",
+                            "Convert pulses per second into estimated wind speed in knots on the OLED."
+                        ],
+                        skills: ["Aerodynamics", "Interrupt Counting", "Airspeed Units"]
+                    },
+                    {
+                        id: "apogee-logger",
+                        title: "Rocket Apogee Flight Data Logger",
+                        platform: "ESP32",
+                        difficulty: "Intermediate",
+                        cost: "~$19",
+                        time: "2 hrs",
+                        modelType: "altimeter",
+                        oledLines: ["APOGEE: 482 ft", "MAX G:  4.2 G", "LOG: SAVED"],
+                        summary: "Compact barometric logger that records peak altitude (apogee) during model rocket launches or drone climb tests.",
+                        bom: [
+                            { part: "ESP32 Mini Board", qty: "1", note: "Flash memory logging" },
+                            { part: "BMP280 Barometric Sensor", qty: "1", note: "Altitude sensor" },
+                            { part: "0.96\" OLED Display", qty: "1", note: "Post-flight peak readout" },
+                            { part: "Small LiPo Battery (3.7V)", qty: "1", note: "Lightweight power" }
+                        ],
+                        steps: [
+                            "Wire the BMP280 to the ESP32 I2C pins and secure everything tightly.",
+                            "Code the microcontroller to track the highest altitude value seen since reset.",
+                            "Display the recorded apogee in feet and meters on the OLED after landing."
+                        ],
+                        skills: ["Peak Detection", "Flight Telemetry", "Data Logging"]
+                    }
+                ]
+            },
+            {
+                id: "uav",
+                name: "UAV / Drone Systems",
+                category: "Aviation Specialties",
+                icon: "navigation",
+                accent: "from-blue-500 to-cyan-500",
+                desc: "Design autonomous hover sensors, camera stabilizers, and drone flight controllers.",
+                projects: [
+                    {
+                        id: "auto-hover",
+                        title: "Ultrasonic Auto-Hover Sensor",
+                        platform: "Arduino",
+                        difficulty: "Easy",
+                        cost: "~$14",
+                        time: "1 hr",
+                        modelType: "ultrasonic",
+                        oledLines: ["AGL:  0.85 m", "HOVER: LOCK", "THR:  52%"],
+                        summary: "Downward-facing ultrasonic sensor measures Above Ground Level (AGL) height so a drone knows when to throttle up or down to hover smoothly.",
+                        bom: [
+                            { part: "Arduino Nano", qty: "1", note: "Flight sensor loop" },
+                            { part: "HC-SR04 Ultrasonic Sensor", qty: "1", note: "Downward AGL sensor" },
+                            { part: "0.96\" OLED Display", qty: "1", note: "Shows target AGL" },
+                            { part: "Breadboard & Wires", qty: "1 set", note: "Quick setup" }
+                        ],
+                        steps: [
+                            "Mount the ultrasonic sensor pointing toward the ground plane. Wire Trig → D9, Echo → D10, VCC → 5V and GND → GND.",
+                            "Set a target hover height (e.g., 50 cm) in code.",
+                            "Display 'CLIMB', 'HOLD', or 'DESCEND' guidance based on live distance."
+                        ],
+                        skills: ["AGL Altimetry", "PID Intuition", "Drone Autonomy"]
+                    },
+                    {
+                        id: "servo-gimbal",
+                        title: "Dual-Axis Servo Gimbal Stabilizer",
+                        platform: "Arduino",
+                        difficulty: "Intermediate",
+                        cost: "~$22",
+                        time: "2 hrs",
+                        modelType: "gimbal",
+                        oledLines: ["GIMBAL: STAB", "PAN:   90°", "TILT:  88°"],
+                        summary: "Two micro servos respond to an MPU-6050 tilt sensor to keep a mini drone camera level even when the airframe pitches and rolls.",
+                        bom: [
+                            { part: "Arduino Nano", qty: "1", note: "Stabilization controller" },
+                            { part: "SG90 Micro Servos", qty: "2", note: "Pitch & Roll axes" },
+                            { part: "MPU-6050 IMU Sensor", qty: "1", note: "Measures tilt" },
+                            { part: "Cardboard/3D Bracket", qty: "1", note: "Camera cradle" }
+                        ],
+                        steps: [
+                            "Connect Pitch servo to D5 and Roll servo to D6.",
+                            "Read tilt angles from the MPU-6050 and invert them (-angle) for servo commands.",
+                            "Tilt the base frame and watch the top cradle stay perfectly horizontal!"
+                        ],
+                        skills: ["Inverse Kinematics", "Dual-Axis Servos", "Stabilization"]
+                    }
+                ]
+            },
+            {
+                id: "robotics",
+                name: "Mechanical / Robotics Engineer",
+                category: "Other Careers",
+                icon: "bot",
+                accent: "from-slate-500 to-zinc-700",
+                desc: "Build automated joints, actuators, and programmable desktop mechanisms.",
+                projects: [
+                    {
+                        id: "arm-joint",
+                        title: "Servo-Controlled Robotic Arm Joint",
+                        platform: "Arduino",
+                        difficulty: "Easy",
+                        cost: "~$15",
+                        time: "1 hr",
+                        modelType: "gimbal",
+                        oledLines: ["JOINT: ACTIVE", "ANGLE: 112°", "PWM: 1750us"],
+                        summary: "Use a rotary knob (potentiometer) to smoothly command a servo arm joint and understand closed-loop robotic positioning.",
+                        bom: [
+                            { part: "Arduino Uno / Nano", qty: "1", note: "PWM controller" },
+                            { part: "SG90 Micro Servo", qty: "1", note: "Joint actuator" },
+                            { part: "10kΩ Potentiometer", qty: "1", note: "Angle control knob" },
+                            { part: "Breadboard & Wires", qty: "1 set", note: "Quick setup" }
+                        ],
+                        steps: [
+                            "Wire the potentiometer wiper to analog pin A0.",
+                            "Connect the servo signal wire to digital pin D9.",
+                            "Map analog 0–1023 to 0°–180° to mirror your hand movements."
+                        ],
+                        skills: ["PWM Signals", "Analog Mapping", "Actuators"]
+                    }
+                ]
+            },
+            {
+                id: "biomedical",
+                name: "Biomedical / MedTech Specialist",
+                category: "Other Careers",
+                icon: "heart-pulse",
+                accent: "from-rose-500 to-pink-600",
+                desc: "Create accessible health sensors and wearable diagnostic prototypes.",
+                projects: [
+                    {
+                        id: "pulse-monitor",
+                        title: "Optical Pulse Rate Monitor",
+                        platform: "Arduino",
+                        difficulty: "Easy",
+                        cost: "~$17",
+                        time: "1.5 hrs",
+                        modelType: "altimeter",
+                        oledLines: ["BPM:  74", "PULSE: OK", "SIGNAL: HI"],
+                        summary: "Detects fingertip blood-flow pulses optically and blinks an LED in sync with your heartbeat while estimating BPM.",
+                        bom: [
+                            { part: "Arduino Uno / Nano", qty: "1", note: "Signal processing" },
+                            { part: "Optical Pulse Sensor", qty: "1", note: "Infrared fingertip sensor" },
+                            { part: "0.96\" OLED Display", qty: "1", note: "Shows live BPM" },
+                            { part: "Status LED + 220Ω Resistor", qty: "1", note: "Heartbeat flasher" }
+                        ],
+                        steps: [
+                            "Wire the pulse sensor signal output to analog pin A0.",
+                            "Detect rising peaks above a dynamic threshold in your loop.",
+                            "Calculate beats per minute from the interval between consecutive peaks."
+                        ],
+                        skills: ["Biometrics", "Peak Detection", "Signal Filtering"]
+                    }
+                ]
+            }
+        ];
+
+        // =====================================================================
+        // 1b. WIRING GUIDE DATA (critical connections for every project)
+        //     Keys look like "part.pin". "rail.VCC" / "rail.GND" are the
+        //     breadboard's red (+) and blue (−) power rails.
+        // =====================================================================
+        const WIRE_COLORS = {
+            red:    { hex: 0xd62828, css: "#d62828", name: "Red" },
+            black:  { hex: 0x2a2d33, css: "#2a2d33", name: "Black" },
+            blue:   { hex: 0x2563eb, css: "#2563eb", name: "Blue" },
+            yellow: { hex: 0xf2b705, css: "#f2b705", name: "Yellow" },
+            green:  { hex: 0x2f9e44, css: "#2f9e44", name: "Green" },
+            orange: { hex: 0xf08c00, css: "#f08c00", name: "Orange" },
+            purple: { hex: 0x8e44ad, css: "#8e44ad", name: "Purple" },
+            white:  { hex: 0xf4f1ea, css: "#f4f1ea", name: "White" },
+            brown:  { hex: 0x7b4a2a, css: "#7b4a2a", name: "Brown" }
+        };
+
+        const PLATFORM_BOARD = { "Arduino": "Arduino", "ESP32": "ESP32", "Raspberry Pi Pico": "Pico", "No-Code/555": "Arduino" };
+        const MCU_LABEL = { Arduino: "Arduino", ESP32: "ESP32", Pico: "Pico" };
+        const PIN_ALIAS = { A4: "SDA", A5: "SCL", G21: "SDA", G22: "SCL", GP4: "SDA", GP5: "SCL", GP26: "ADC0" };
+        const NE555_FN = { 1: "GND", 2: "TRIG", 3: "OUT", 4: "RESET", 5: "CTRL", 6: "THR", 7: "DIS", 8: "VCC" };
+        const PIN_FRIENDLY = {
+            IN: "resistor end (+)", K: "cathode (short leg)", TOP: "top end", MID: "middle junction", BOT: "bottom end",
+            PLUS: "+ terminal", MINUS: "− terminal", WIPER: "wiper (middle pin)", S: "signal", SIG: "signal"
+        };
+
+        function boardKind(p) {
+            return p.controller || PLATFORM_BOARD[p.platform] || "Arduino";
+        }
+
+        function pinText(key, p) {
+            const [part, pin] = key.split(".");
+            if (part === "rail") return pin === "VCC" ? (p.railLabel || "+ rail") : "Ground (−) rail";
+            const names = p.partNames || {};
+            const name = part === "mcu" ? (MCU_LABEL[boardKind(p)] || "Board") : (names[part] || part);
+            if (part === "ne555") return `${name} pin ${pin} (${NE555_FN[pin]})`;
+            if (part === "mcu") return `${name} ${pin}${PIN_ALIAS[pin] ? " (" + PIN_ALIAS[pin] + ")" : ""}`;
+            return `${name} ${PIN_FRIENDLY[pin] || pin}`;
+        }
+
+        const W = (a, b, c, why) => ({ a, b, c, why });
+
+        const PROJECT_EXTRA = {
+            "altimeter": {
+                railLabel: "+3.3 V rail",
+                partNames: { bmp: "BMP280", oled: "OLED" },
+                wiring: [
+                    W("mcu.3V3", "rail.VCC", "red", "Sends 3.3 V to the breadboard's red (+) rail so every module shares one supply."),
+                    W("mcu.GND", "rail.GND", "black", "Connects the board's ground to the blue (−) rail. Every module must share the same ground."),
+                    W("bmp.VCC", "rail.VCC", "red", "Powers the BMP280. Use 3.3 V: many cheap BMP280 boards are not 5 V-safe."),
+                    W("bmp.GND", "rail.GND", "black", "Ground return for the pressure sensor."),
+                    W("oled.VCC", "rail.VCC", "red", "Powers the OLED display."),
+                    W("oled.GND", "rail.GND", "black", "Ground return for the display."),
+                    W("mcu.A4", "bmp.SDA", "blue", "SDA is the I²C data line. On an Uno/Nano the hardware I²C data pin is A4."),
+                    W("mcu.A5", "bmp.SCL", "yellow", "SCL is the I²C clock line. On an Uno/Nano the hardware I²C clock pin is A5."),
+                    W("bmp.SDA", "oled.SDA", "blue", "The same data line continues to the OLED. I²C lets many modules share just two wires."),
+                    W("bmp.SCL", "oled.SCL", "yellow", "The same clock line continues to the OLED.")
+                ],
+                check: [
+                    "The BMP280 power pin goes to 3.3 V, not 5 V.",
+                    "SDA and SCL are the most commonly swapped wires. If the screen stays blank, check them first.",
+                    "Unplug USB while you rewire, and plug it back in only after every wire matches the table."
+                ]
+            },
+
+            "vhf-meter": {
+                railLabel: "+3.3 V rail",
+                partNames: { oled: "OLED", led1: "LED 1 (red)", led2: "LED 2 (yellow)", led3: "LED 3 (yellow)", led4: "LED 4 (green)", led5: "LED 5 (green)" },
+                wiring: [
+                    W("mcu.3V3", "rail.VCC", "red", "Sends 3.3 V to the red (+) rail. ESP32 pins are 3.3 V only."),
+                    W("mcu.GND", "rail.GND", "black", "Connects ground to the blue (−) rail."),
+                    W("oled.VCC", "rail.VCC", "red", "Powers the OLED."),
+                    W("oled.GND", "rail.GND", "black", "Ground return for the OLED."),
+                    W("mcu.G21", "oled.SDA", "blue", "I²C data. GPIO 21 is the ESP32's default SDA pin."),
+                    W("mcu.G22", "oled.SCL", "yellow", "I²C clock. GPIO 22 is the ESP32's default SCL pin."),
+                    W("mcu.G12", "led1.IN", "orange", "GPIO 12 → 220 Ω resistor → LED 1 long leg (anode). The resistor limits current so nothing burns out."),
+                    W("mcu.G13", "led2.IN", "orange", "GPIO 13 → 220 Ω resistor → LED 2."),
+                    W("mcu.G14", "led3.IN", "orange", "GPIO 14 → 220 Ω resistor → LED 3."),
+                    W("mcu.G26", "led4.IN", "orange", "GPIO 26 → 220 Ω resistor → LED 4."),
+                    W("mcu.G27", "led5.IN", "orange", "GPIO 27 → 220 Ω resistor → LED 5."),
+                    W("led1.K", "rail.GND", "black", "LED 1 short leg (cathode) goes to ground to complete the circuit."),
+                    W("led2.K", "rail.GND", "black", "LED 2 cathode to ground."),
+                    W("led3.K", "rail.GND", "black", "LED 3 cathode to ground."),
+                    W("led4.K", "rail.GND", "black", "LED 4 cathode to ground."),
+                    W("led5.K", "rail.GND", "black", "LED 5 cathode to ground.")
+                ],
+                check: [
+                    "Long leg (anode) goes toward the resistor and GPIO pin; short leg (cathode) goes to ground.",
+                    "Never skip the 220 Ω resistors. ESP32 pins are only rated for about 12 mA each.",
+                    "ESP32 pins are NOT 5 V tolerant. Power everything from 3V3."
+                ]
+            },
+
+            "strobe-beacon": {
+                controller: "none",
+                railLabel: "+9 V rail",
+                partNames: { bat: "9 V battery", ne555: "NE555", rc: "R1 + R2", cap: "10 µF capacitor", ledW: "White strobe LED", ledR: "Red nav LED", ledG: "Green nav LED" },
+                wiring: [
+                    W("bat.PLUS", "rail.VCC", "red", "Battery + to the red rail. The whole circuit runs at 9 V."),
+                    W("bat.MINUS", "rail.GND", "black", "Battery − to the blue rail (ground)."),
+                    W("ne555.8", "rail.VCC", "red", "Pin 8 (VCC) powers the timer chip."),
+                    W("ne555.1", "rail.GND", "black", "Pin 1 (GND) is the chip's ground."),
+                    W("ne555.4", "rail.VCC", "red", "Pin 4 (RESET) must be held high or the chip stays switched off."),
+                    W("rc.TOP", "rail.VCC", "red", "R1 (10 kΩ) connects +9 V to the junction at pin 7."),
+                    W("rc.MID", "ne555.7", "orange", "Pin 7 (DISCHARGE) sits between R1 and R2. It lets the capacitor drain each cycle."),
+                    W("rc.BOT", "ne555.6", "orange", "R2 (47 kΩ) charges the capacitor through pin 6 (THRESHOLD)."),
+                    W("ne555.6", "ne555.2", "green", "Tie pin 6 to pin 2 (TRIGGER). The capacitor now swings between ⅓ and ⅔ of the supply, and that swing makes the flash."),
+                    W("cap.PLUS", "ne555.2", "green", "Capacitor + (long leg) to the timing node. Electrolytic capacitors are polarized."),
+                    W("cap.MINUS", "rail.GND", "black", "Capacitor − (striped side) to ground."),
+                    W("ne555.3", "ledW.IN", "purple", "Pin 3 (OUTPUT) switches high and low about 1.4 times per second. It drives the white strobe LED through 470 Ω."),
+                    W("ledW.K", "rail.GND", "black", "White LED cathode (short leg) to ground."),
+                    W("ledR.IN", "rail.VCC", "red", "Red port-side nav light stays on: +9 V → 470 Ω → LED."),
+                    W("ledR.K", "rail.GND", "black", "Red LED cathode to ground."),
+                    W("ledG.IN", "rail.VCC", "red", "Green starboard-side nav light stays on: +9 V → 470 Ω → LED."),
+                    W("ledG.K", "rail.GND", "black", "Green LED cathode to ground.")
+                ],
+                check: [
+                    "Capacitor: the striped side (−) goes to ground. A backwards electrolytic can pop.",
+                    "Pin 4 must go to +9 V. If the LED never flashes, this is the first thing to check.",
+                    "Every LED gets its own 470 Ω resistor. 9 V straight into an LED destroys it."
+                ]
+            },
+
+            "artificial-horizon": {
+                railLabel: "+3.3 V rail",
+                partNames: { imu: "MPU-6050", oled: "OLED" },
+                wiring: [
+                    W("mcu.3V3", "rail.VCC", "red", "Sends 3.3 V to the red (+) rail."),
+                    W("mcu.GND", "rail.GND", "black", "Connects ground to the blue (−) rail."),
+                    W("imu.VCC", "rail.VCC", "red", "Powers the MPU-6050 motion sensor."),
+                    W("imu.GND", "rail.GND", "black", "Ground return for the sensor."),
+                    W("oled.VCC", "rail.VCC", "red", "Powers the OLED."),
+                    W("oled.GND", "rail.GND", "black", "Ground return for the OLED."),
+                    W("mcu.A4", "imu.SDA", "blue", "I²C data line (A4 on an Uno/Nano)."),
+                    W("mcu.A5", "imu.SCL", "yellow", "I²C clock line (A5 on an Uno/Nano)."),
+                    W("imu.SDA", "oled.SDA", "blue", "The same data line continues to the OLED."),
+                    W("imu.SCL", "oled.SCL", "yellow", "The same clock line continues to the OLED.")
+                ],
+                check: [
+                    "Two I²C devices can share the same two wires because each has its own address (the MPU-6050 is usually 0x68, the OLED usually 0x3C).",
+                    "Leave the MPU-6050's AD0 pin unconnected so its address stays 0x68.",
+                    "Fix the sensor flat on the board. If it wobbles, the horizon will too."
+                ]
+            },
+
+            "crack-tester": {
+                railLabel: "+5 V rail",
+                partNames: { us: "HC-SR04", oled: "OLED", ledG: "Green LED", ledR: "Red LED" },
+                wiring: [
+                    W("mcu.5V", "rail.VCC", "red", "Sends 5 V to the red (+) rail. The HC-SR04 needs 5 V."),
+                    W("mcu.GND", "rail.GND", "black", "Connects ground to the blue (−) rail."),
+                    W("us.VCC", "rail.VCC", "red", "Powers the ultrasonic sensor."),
+                    W("us.GND", "rail.GND", "black", "Ground return for the sensor."),
+                    W("mcu.D9", "us.TRIG", "orange", "TRIG: the Arduino sends a short pulse here to fire the ultrasonic ping."),
+                    W("mcu.D10", "us.ECHO", "green", "ECHO: the sensor sends back a pulse whose length equals the echo time."),
+                    W("oled.VCC", "rail.VCC", "red", "Powers the OLED (check that your module is rated for 5 V)."),
+                    W("oled.GND", "rail.GND", "black", "Ground return for the OLED."),
+                    W("mcu.A4", "oled.SDA", "blue", "I²C data line."),
+                    W("mcu.A5", "oled.SCL", "yellow", "I²C clock line."),
+                    W("mcu.D6", "ledG.IN", "purple", "D6 → 220 Ω → green PASS LED."),
+                    W("mcu.D7", "ledR.IN", "orange", "D7 → 220 Ω → red FAIL LED."),
+                    W("ledG.K", "rail.GND", "black", "Green LED cathode to ground."),
+                    W("ledR.K", "rail.GND", "black", "Red LED cathode to ground.")
+                ],
+                check: [
+                    "ECHO outputs 5 V. That is fine on an Arduino, but it would damage an ESP32 or Pico without a voltage divider.",
+                    "Keep the sensor's two round eyes facing the surface you are testing.",
+                    "Check your OLED's rating. If it says 3.3 V only, power it from the 3V3 pin instead."
+                ]
+            },
+
+            "battery-monitor": {
+                railLabel: "+3.3 V rail",
+                partNames: { oled: "OLED", bat: "12 V battery", rc: "Divider (100 kΩ + 22 kΩ)", ledG: "Green LED", ledY: "Yellow LED", ledR: "Red LED" },
+                wiring: [
+                    W("bat.PLUS", "rc.TOP", "red", "The only wire that sees battery voltage. It feeds the top of the divider (100 kΩ)."),
+                    W("rc.MID", "mcu.GP26", "orange", "Divider midpoint → GP26 (ADC0). 12.6 V × 22 ÷ 122 ≈ 2.3 V, safely under the Pico's 3.3 V limit."),
+                    W("rc.BOT", "rail.GND", "black", "Bottom of the 22 kΩ resistor to ground completes the divider."),
+                    W("bat.MINUS", "rail.GND", "black", "Battery − must share ground with the Pico, or the reading means nothing."),
+                    W("mcu.3V3", "rail.VCC", "red", "Sends 3.3 V to the red (+) rail for the OLED."),
+                    W("mcu.GND", "rail.GND", "black", "Connects Pico ground to the blue (−) rail."),
+                    W("oled.VCC", "rail.VCC", "red", "Powers the OLED."),
+                    W("oled.GND", "rail.GND", "black", "Ground return for the OLED."),
+                    W("mcu.GP4", "oled.SDA", "blue", "I²C data (GP4 is I²C0 SDA)."),
+                    W("mcu.GP5", "oled.SCL", "yellow", "I²C clock (GP5 is I²C0 SCL)."),
+                    W("mcu.GP13", "ledG.IN", "green", "GP13 → 220 Ω → green LED (battery good)."),
+                    W("mcu.GP14", "ledY.IN", "orange", "GP14 → 220 Ω → yellow LED (getting low)."),
+                    W("mcu.GP15", "ledR.IN", "purple", "GP15 → 220 Ω → red LED (too low)."),
+                    W("ledG.K", "rail.GND", "black", "Green LED cathode to ground."),
+                    W("ledY.K", "rail.GND", "black", "Yellow LED cathode to ground."),
+                    W("ledR.K", "rail.GND", "black", "Red LED cathode to ground.")
+                ],
+                check: [
+                    "Never connect battery voltage straight to a GPIO pin. Above 3.3 V it can destroy the Pico. Always go through the divider.",
+                    "Measure the divider midpoint with a multimeter before connecting it to GP26.",
+                    "Keep the battery under about 18 V. Past that, even the divided voltage is too high."
+                ]
+            },
+
+            "radar-sweep": {
+                railLabel: "+5 V rail",
+                partNames: { servo: "SG90 servo", us: "HC-SR04", oled: "OLED" },
+                wiring: [
+                    W("mcu.5V", "rail.VCC", "red", "Sends 5 V to the red (+) rail. The servo and ultrasonic sensor both need 5 V."),
+                    W("mcu.GND", "rail.GND", "black", "Connects ground to the blue (−) rail."),
+                    W("servo.VCC", "rail.VCC", "red", "Servo power (red wire)."),
+                    W("servo.GND", "rail.GND", "black", "Servo ground (brown wire)."),
+                    W("mcu.D6", "servo.SIG", "orange", "D6 sends the PWM pulses that set the servo angle (orange wire)."),
+                    W("us.VCC", "rail.VCC", "red", "Powers the ultrasonic sensor on top of the servo."),
+                    W("us.GND", "rail.GND", "black", "Ground return for the sensor."),
+                    W("mcu.D9", "us.TRIG", "purple", "TRIG fires the ping."),
+                    W("mcu.D10", "us.ECHO", "green", "ECHO returns the echo time."),
+                    W("oled.VCC", "rail.VCC", "red", "Powers the OLED (check that your module is rated for 5 V)."),
+                    W("oled.GND", "rail.GND", "black", "Ground return for the OLED."),
+                    W("mcu.A4", "oled.SDA", "blue", "I²C data line."),
+                    W("mcu.A5", "oled.SCL", "yellow", "I²C clock line.")
+                ],
+                check: [
+                    "Leave slack in the sensor wires so they do not tug on the servo as it sweeps.",
+                    "Servos pull a burst of current. If the Arduino resets while sweeping, power the servo from a separate 5 V supply and join the grounds.",
+                    "Servo wire colors: brown = ground, red = power, orange = signal."
+                ]
+            },
+
+            "papi-lights": {
+                railLabel: "+5 V rail",
+                partNames: { pot: "Potentiometer", led1: "LED 1 (white)", led2: "LED 2 (white)", led3: "LED 3 (red)", led4: "LED 4 (red)" },
+                wiring: [
+                    W("mcu.5V", "rail.VCC", "red", "Sends 5 V to the red (+) rail."),
+                    W("mcu.GND", "rail.GND", "black", "Connects ground to the blue (−) rail."),
+                    W("pot.VCC", "rail.VCC", "red", "One outer pin of the potentiometer gets +5 V."),
+                    W("pot.GND", "rail.GND", "black", "The other outer pin goes to ground."),
+                    W("pot.WIPER", "mcu.A0", "green", "The middle pin (wiper) outputs 0 to 5 V as you turn the knob. A0 reads it as 'aircraft height'."),
+                    W("mcu.D5", "led1.IN", "orange", "D5 → 220 Ω → LED 1."),
+                    W("mcu.D6", "led2.IN", "orange", "D6 → 220 Ω → LED 2."),
+                    W("mcu.D7", "led3.IN", "orange", "D7 → 220 Ω → LED 3."),
+                    W("mcu.D9", "led4.IN", "orange", "D9 → 220 Ω → LED 4."),
+                    W("led1.K", "rail.GND", "black", "LED 1 cathode to ground."),
+                    W("led2.K", "rail.GND", "black", "LED 2 cathode to ground."),
+                    W("led3.K", "rail.GND", "black", "LED 3 cathode to ground."),
+                    W("led4.K", "rail.GND", "black", "LED 4 cathode to ground.")
+                ],
+                check: [
+                    "Read the knob with analogRead(A0) and light more white LEDs as the value rises (aircraft too high).",
+                    "The two outer pins of the potentiometer are interchangeable. Swapping them just reverses the knob direction.",
+                    "Each LED needs its own 220 Ω resistor."
+                ]
+            },
+
+            "pitot-anemometer": {
+                railLabel: "+3.3 V rail",
+                partNames: { oled: "OLED", hall: "Hall sensor", rotor: "Cup rotor" },
+                wiring: [
+                    W("mcu.3V3", "rail.VCC", "red", "Sends 3.3 V to the red (+) rail for the OLED."),
+                    W("mcu.GND", "rail.GND", "black", "Connects Pico ground to the blue (−) rail."),
+                    W("oled.VCC", "rail.VCC", "red", "Powers the OLED."),
+                    W("oled.GND", "rail.GND", "black", "Ground return for the OLED."),
+                    W("mcu.GP4", "oled.SDA", "blue", "I²C data (GP4 is I²C0 SDA)."),
+                    W("mcu.GP5", "oled.SCL", "yellow", "I²C clock (GP5 is I²C0 SCL)."),
+                    W("hall.VCC", "mcu.VBUS", "red", "Many Hall sensors (like the A3144) need about 5 V. VBUS is the Pico's 5 V from USB."),
+                    W("hall.GND", "rail.GND", "black", "Ground return for the Hall sensor."),
+                    W("hall.OUT", "mcu.GP15", "orange", "Each time the magnet passes, OUT pulses low. Turn on the Pico's internal pull-up so the signal idles at a safe 3.3 V.")
+                ],
+                check: [
+                    "Power the Hall sensor from VBUS (5 V) if it needs it, but keep its OUT wire going only to a GPIO with pull-up enabled.",
+                    "Balance the three cups so the rotor spins freely. Wobble causes missed or extra pulses.",
+                    "Check the flat face of your Hall sensor against its datasheet. The pin order differs between models."
+                ]
+            },
+
+            "apogee-logger": {
+                railLabel: "+3.3 V rail",
+                partNames: { bmp: "BMP280", oled: "OLED" },
+                wiring: [
+                    W("mcu.3V3", "rail.VCC", "red", "Sends 3.3 V to the red (+) rail."),
+                    W("mcu.GND", "rail.GND", "black", "Connects ground to the blue (−) rail."),
+                    W("bmp.VCC", "rail.VCC", "red", "Powers the barometer. Use 3.3 V."),
+                    W("bmp.GND", "rail.GND", "black", "Ground return for the barometer."),
+                    W("oled.VCC", "rail.VCC", "red", "Powers the OLED."),
+                    W("oled.GND", "rail.GND", "black", "Ground return for the OLED."),
+                    W("mcu.G21", "bmp.SDA", "blue", "I²C data. GPIO 21 is the ESP32's default SDA pin."),
+                    W("mcu.G22", "bmp.SCL", "yellow", "I²C clock. GPIO 22 is the ESP32's default SCL pin."),
+                    W("bmp.SDA", "oled.SDA", "blue", "The same data line continues to the OLED."),
+                    W("bmp.SCL", "oled.SCL", "yellow", "The same clock line continues to the OLED.")
+                ],
+                check: [
+                    "If you power the board from the 3.7 V LiPo, check the plug polarity first. JST plugs from different brands can be wired in opposite orders, and reversing one can destroy the board.",
+                    "Secure every wire before launch. Vibration and acceleration pull loose jumpers out of the breadboard.",
+                    "Keep a small vent hole near the BMP280 so it can sense the outside air pressure."
+                ]
+            },
+
+            "auto-hover": {
+                railLabel: "+5 V rail",
+                partNames: { us: "HC-SR04", oled: "OLED" },
+                wiring: [
+                    W("mcu.5V", "rail.VCC", "red", "Sends 5 V to the red (+) rail."),
+                    W("mcu.GND", "rail.GND", "black", "Connects ground to the blue (−) rail."),
+                    W("us.VCC", "rail.VCC", "red", "Powers the downward-facing ultrasonic sensor."),
+                    W("us.GND", "rail.GND", "black", "Ground return for the sensor."),
+                    W("mcu.D9", "us.TRIG", "orange", "TRIG fires the ping toward the ground."),
+                    W("mcu.D10", "us.ECHO", "green", "ECHO returns the echo time (distance to the ground)."),
+                    W("oled.VCC", "rail.VCC", "red", "Powers the OLED (check that your module is rated for 5 V)."),
+                    W("oled.GND", "rail.GND", "black", "Ground return for the OLED."),
+                    W("mcu.A4", "oled.SDA", "blue", "I²C data line."),
+                    W("mcu.A5", "oled.SCL", "yellow", "I²C clock line.")
+                ],
+                check: [
+                    "Ultrasonic sensors read poorly over soft surfaces such as carpet or foam. Test over a hard floor first.",
+                    "ECHO outputs 5 V. That is fine on an Arduino, but it would damage an ESP32 or Pico without a voltage divider.",
+                    "Check your OLED's rating. If it says 3.3 V only, power it from the 3V3 pin instead."
+                ]
+            },
+
+            "servo-gimbal": {
+                railLabel: "+5 V rail",
+                partNames: { imu: "MPU-6050", servoP: "Pitch servo", servoR: "Roll servo" },
+                wiring: [
+                    W("mcu.5V", "rail.VCC", "red", "Sends 5 V to the red (+) rail. The servos need 5 V."),
+                    W("mcu.GND", "rail.GND", "black", "Connects ground to the blue (−) rail."),
+                    W("imu.VCC", "rail.VCC", "red", "Powers the MPU-6050 (the GY-521 board has its own regulator)."),
+                    W("imu.GND", "rail.GND", "black", "Ground return for the sensor."),
+                    W("mcu.A4", "imu.SDA", "blue", "I²C data line."),
+                    W("mcu.A5", "imu.SCL", "yellow", "I²C clock line."),
+                    W("servoP.VCC", "rail.VCC", "red", "Pitch servo power (red wire)."),
+                    W("servoP.GND", "rail.GND", "black", "Pitch servo ground (brown wire)."),
+                    W("mcu.D5", "servoP.SIG", "orange", "D5 sets the pitch servo angle (orange wire)."),
+                    W("servoR.VCC", "rail.VCC", "red", "Roll servo power (red wire)."),
+                    W("servoR.GND", "rail.GND", "black", "Roll servo ground (brown wire)."),
+                    W("mcu.D6", "servoR.SIG", "purple", "D6 sets the roll servo angle (orange wire).")
+                ],
+                check: [
+                    "Two servos can pull more current than a USB port should supply. If the Arduino resets, power the servos from a separate 5 V supply and join the grounds.",
+                    "Center both servos to 90° before attaching the horns.",
+                    "Servo wire colors: brown = ground, red = power, orange = signal."
+                ]
+            },
+
+            "arm-joint": {
+                railLabel: "+5 V rail",
+                partNames: { pot: "Potentiometer", servo: "SG90 servo" },
+                wiring: [
+                    W("mcu.5V", "rail.VCC", "red", "Sends 5 V to the red (+) rail."),
+                    W("mcu.GND", "rail.GND", "black", "Connects ground to the blue (−) rail."),
+                    W("pot.VCC", "rail.VCC", "red", "One outer pin of the potentiometer gets +5 V."),
+                    W("pot.GND", "rail.GND", "black", "The other outer pin goes to ground."),
+                    W("pot.WIPER", "mcu.A0", "green", "The middle pin outputs 0 to 5 V as you turn the knob. A0 reads it (0 to 1023)."),
+                    W("servo.VCC", "rail.VCC", "red", "Servo power (red wire)."),
+                    W("servo.GND", "rail.GND", "black", "Servo ground (brown wire)."),
+                    W("mcu.D9", "servo.SIG", "orange", "D9 sends the PWM pulses that set the servo angle (orange wire).")
+                ],
+                check: [
+                    "Move the knob slowly the first time. Servos move fast and can strip their plastic gears if the arm hits something.",
+                    "Servo wire colors: brown = ground, red = power, orange = signal.",
+                    "Map 0–1023 from the knob to 0–180° for the servo."
+                ]
+            },
+
+            "pulse-monitor": {
+                railLabel: "+3.3 V rail",
+                partNames: { pulse: "Pulse sensor", oled: "OLED", led: "Heartbeat LED" },
+                wiring: [
+                    W("mcu.3V3", "rail.VCC", "red", "Sends 3.3 V to the red (+) rail."),
+                    W("mcu.GND", "rail.GND", "black", "Connects ground to the blue (−) rail."),
+                    W("pulse.VCC", "rail.VCC", "red", "Powers the pulse sensor (it works from 3 to 5 V)."),
+                    W("pulse.GND", "rail.GND", "black", "Ground return for the pulse sensor."),
+                    W("pulse.S", "mcu.A0", "green", "The signal pin outputs a voltage that rises and falls with each heartbeat. A0 reads it."),
+                    W("oled.VCC", "rail.VCC", "red", "Powers the OLED."),
+                    W("oled.GND", "rail.GND", "black", "Ground return for the OLED."),
+                    W("mcu.A4", "oled.SDA", "blue", "I²C data line."),
+                    W("mcu.A5", "oled.SCL", "yellow", "I²C clock line."),
+                    W("mcu.D7", "led.IN", "orange", "D7 → 220 Ω → heartbeat LED."),
+                    W("led.K", "rail.GND", "black", "LED cathode to ground.")
+                ],
+                check: [
+                    "Check the labels printed on your own pulse sensor. Pin order differs between brands.",
+                    "Rest your fingertip gently on the sensor. Pressing hard cuts off blood flow and flattens the signal.",
+                    "This project is a learning demo, not a medical device."
+                ]
+            }
+        };
+
+        CAREERS.forEach(c => c.projects.forEach(p => Object.assign(p, PROJECT_EXTRA[p.id] || {})));
+
+        // =====================================================================
+        // 2. APP STATE
+        // =====================================================================
+        let activeCategory = "All";
+        let activePlatform = "All";
+        let searchQuery = "";
+        let expandedCareerId = "avionics";
+        let currentCareer = CAREERS[0];
+        let currentProject = CAREERS[0].projects[0];
+        let activeTab = "specs";
+        let checkedSteps = {}; // { projectId: Set of step indexes }
+        let hoverWire = -1;
+        let focusedWire = -1;
+
+        const CATEGORIES = ["All", "Aviation Specialties", "Other Careers"];
+        const PLATFORMS = ["All", "Arduino", "Raspberry Pi Pico", "ESP32", "No-Code/555"];
+
+        // =====================================================================
+        // 3. LEFT PANEL RENDERING
+        // =====================================================================
+        function renderFilters() {
+            document.getElementById("categoryFilters").innerHTML = CATEGORIES.map(cat => {
+                const active = activeCategory === cat;
+                return `<button onclick="setCategory('${cat}')" class="px-3 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${
+                    active
+                        ? 'bg-[#d96b27] text-white border-[#d96b27] shadow-sm'
+                        : 'bg-[#f7f6f2] text-[#635f59] border-[#d1cdc6] hover:border-[#d96b27] hover:text-[#2b2a27]'
+                }">${cat}</button>`;
+            }).join("");
+
+            document.getElementById("platformFilters").innerHTML = PLATFORMS.map(plat => {
+                const active = activePlatform === plat;
+                return `<button onclick="setPlatform('${plat}')" class="px-2 py-0.5 rounded-lg text-[11px] font-mono border transition cursor-pointer ${
+                    active
+                        ? 'bg-[#3b6ea5] text-white border-[#3b6ea5]'
+                        : 'bg-[#f7f6f2] text-[#635f59] border-[#d1cdc6] hover:border-[#3b6ea5]/60 hover:text-[#2b2a27]'
+                }">${plat}</button>`;
+            }).join("");
+        }
+
+        function renderCareerList() {
+            const q = searchQuery.trim().toLowerCase();
+            const filteredCareers = CAREERS.map(career => {
+                if (activeCategory !== "All" && career.category !== activeCategory) return null;
+                const matchingProjects = career.projects.filter(proj => {
+                    const matchPlat = activePlatform === "All" || proj.platform === activePlatform;
+                    const matchText = !q ||
+                        career.name.toLowerCase().includes(q) ||
+                        career.desc.toLowerCase().includes(q) ||
+                        proj.title.toLowerCase().includes(q) ||
+                        proj.summary.toLowerCase().includes(q) ||
+                        proj.platform.toLowerCase().includes(q);
+                    return matchPlat && matchText;
+                });
+                if (matchingProjects.length === 0) return null;
+                return { ...career, projects: matchingProjects };
+            }).filter(Boolean);
+
+            const listEl = document.getElementById("careerList");
+            const emptyEl = document.getElementById("emptyCareers");
+
+            if (filteredCareers.length === 0) {
+                listEl.innerHTML = "";
+                emptyEl.classList.remove("hidden");
+                refreshIcons();
+                return;
+            }
+            emptyEl.classList.add("hidden");
+
+            listEl.innerHTML = filteredCareers.map(career => {
+                const isOpen = expandedCareerId === career.id || q.length > 0;
+                const isAviation = career.category === "Aviation Specialties";
+                return `
+                    <div class="rounded-2xl border bg-[#f7f6f2] border-[#d1cdc6] overflow-hidden shadow-sm transition">
+                        <!-- Career Header -->
+                        <button onclick="toggleCareer('${career.id}')" class="w-full px-3.5 py-3 flex items-center gap-3 text-left hover:bg-[#efede8] transition cursor-pointer">
+                            <div class="w-10 h-10 rounded-xl bg-gradient-to-br ${career.accent} text-white flex items-center justify-center flex-shrink-0 shadow-sm">
+                                <i data-lucide="${career.icon}" class="w-5 h-5"></i>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center gap-2">
+                                    <h3 class="font-bold text-sm text-[#2b2a27] truncate">${career.name}</h3>
+                                    ${isAviation ? `<span class="hidden sm:inline-block px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase rounded bg-[#3b6ea5]/12 text-[#3b6ea5] border border-[#3b6ea5]/25">Aviation</span>` : ''}
+                                </div>
+                                <p class="text-[11px] text-[#635f59] line-clamp-1">${career.desc}</p>
+                            </div>
+                            <i data-lucide="chevron-down" class="w-4 h-4 text-[#635f59] flex-shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}"></i>
+                        </button>
+
+                        <!-- Expandable Projects -->
+                        <div class="accordion-content ${isOpen ? 'open' : ''}">
+                            <div class="accordion-inner">
+                                <div class="px-3 pb-3 pt-1 space-y-2 border-t border-[#d1cdc6]/70 bg-[#e6e4e0]/60">
+                                    ${career.projects.map(proj => {
+                                        const isSelected = currentProject.id === proj.id;
+                                        return `
+                                            <button onclick="selectProject('${career.id}', '${proj.id}')" class="w-full text-left p-3 rounded-xl border transition-all cursor-pointer ${
+                                                isSelected
+                                                    ? 'bg-[#d96b27]/10 border-[#d96b27] ring-1 ring-[#d96b27]/35'
+                                                    : 'bg-[#f7f6f2] border-[#d1cdc6] hover:border-[#3b6ea5]/70'
+                                            }">
+                                                <div class="flex items-center justify-between gap-2 mb-1">
+                                                    <span class="font-semibold text-xs text-[#2b2a27] leading-snug">${proj.title}</span>
+                                                    <span class="flex-shrink-0 px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#ebe9e4] text-[#3b6ea5] border border-[#d1cdc6]">${proj.platform}</span>
+                                                </div>
+                                                <div class="flex items-center gap-2.5 text-[11px] font-mono text-[#635f59]">
+                                                    <span class="text-emerald-700">${proj.difficulty}</span>
+                                                    <span>•</span>
+                                                    <span class="text-[#b85318]">${proj.cost}</span>
+                                                    <span>•</span>
+                                                    <span>${proj.time}</span>
+                                                    ${isSelected ? `<span class="ml-auto text-[#d96b27] font-bold flex items-center gap-1"><i data-lucide="box" class="w-3 h-3"></i> Loaded</span>` : ''}
+                                                </div>
+                                            </button>
+                                        `;
+                                    }).join("")}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            refreshIcons();
+        }
+
+        function setCategory(cat) {
+            activeCategory = cat;
+            renderFilters();
+            renderCareerList();
+        }
+
+        function setPlatform(plat) {
+            activePlatform = plat;
+            renderFilters();
+            renderCareerList();
+        }
+
+        function toggleCareer(id) {
+            expandedCareerId = expandedCareerId === id ? null : id;
+            renderCareerList();
+        }
+
+        function resetAllFilters() {
+            activeCategory = "All";
+            activePlatform = "All";
+            searchQuery = "";
+            document.getElementById("searchInput").value = "";
+            document.getElementById("clearSearch").classList.add("hidden");
+            renderFilters();
+            renderCareerList();
+        }
+
+        function selectProject(careerId, projectId) {
+            const career = CAREERS.find(c => c.id === careerId);
+            if (!career) return;
+            const proj = career.projects.find(p => p.id === projectId);
+            if (!proj) return;
+            currentCareer = career;
+            currentProject = proj;
+            hoverWire = -1;
+            focusedWire = -1;
+            updateHUD();
+            renderTabs();
+            renderCareerList();
+            build3DModel(proj);
+        }
+
+        // =====================================================================
+        // 4. RIGHT PANEL DRAWER (Specs, BOM, Steps)
+        // =====================================================================
+        function updateHUD() {
+            document.getElementById("hudProjectTitle").textContent = currentProject.title;
+            document.getElementById("hudCareerName").textContent = `${currentCareer.name} • ${currentProject.platform} • ${currentProject.cost}`;
+        }
+
+        function switchTab(tab) {
+            activeTab = tab;
+            ["specs", "wiring", "bom", "steps"].forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                const panel = document.getElementById(`tabContent-${t}`);
+                if (t === tab) {
+                    btn.className = "tab-btn px-3 py-2 text-xs font-semibold border-b-2 border-[#d96b27] text-[#d96b27] whitespace-nowrap cursor-pointer";
+                    panel.classList.remove("hidden");
+                } else {
+                    btn.className = "tab-btn px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-[#635f59] hover:text-[#2b2a27] whitespace-nowrap cursor-pointer";
+                    panel.classList.add("hidden");
+                }
+            });
+        }
+
+        // ---------- Wiring guide tab ----------
+        function refreshIcons() {
+            if (window.lucide && typeof lucide.createIcons === "function") lucide.createIcons();
+        }
+
+        function activeWire() {
+            return hoverWire >= 0 ? hoverWire : focusedWire;
+        }
+
+        function applyWireHighlight() {
+            const act = activeWire();
+            if (typeof highlightWires3D === "function") highlightWires3D(act);
+            document.querySelectorAll("[data-wire]").forEach(el => {
+                el.classList.toggle("wire-active", Number(el.dataset.wire) === act);
+            });
+        }
+
+        function setHoverWire(i) {
+            hoverWire = i;
+            applyWireHighlight();
+        }
+
+        function toggleFocusWire(i) {
+            focusedWire = focusedWire === i ? -1 : i;
+            applyWireHighlight();
+        }
+
+        function renderWiring() {
+            const p = currentProject;
+            const el = document.getElementById("tabContent-wiring");
+            const list = p.wiring || [];
+            if (!list.length) {
+                el.innerHTML = `<p class="text-xs text-[#635f59]">The wiring guide for this project is coming soon.</p>`;
+                return;
+            }
+            const legend = [["red", "power"], ["black", "ground"], ["blue", "I²C data (SDA)"], ["yellow", "I²C clock (SCL)"], ["orange", "signal"]]
+                .map(([c, t]) => `<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full border border-black/20" style="background:${WIRE_COLORS[c].css}"></span>${t}</span>`).join("");
+            const rows = list.map((w, i) => {
+                const col = WIRE_COLORS[w.c] || WIRE_COLORS.white;
+                return `
+                    <button type="button" data-wire="${i}" onmouseenter="setHoverWire(${i})" onmouseleave="setHoverWire(-1)" onclick="toggleFocusWire(${i})"
+                        class="wire-row w-full text-left flex items-start gap-2.5 p-2.5 rounded-xl border border-[#d1cdc6] bg-[#f7f6f2] hover:bg-[#ebe9e4] transition cursor-pointer">
+                        <span class="mt-0.5 w-3.5 h-3.5 rounded-full border border-black/25 flex-shrink-0" style="background:${col.css}" title="${col.name} wire"></span>
+                        <span class="min-w-0">
+                            <span class="block font-mono text-[11px] font-semibold text-[#2b2a27] break-words">${pinText(w.a, p)} <span class="text-[#d96b27]">to</span> ${pinText(w.b, p)}</span>
+                            <span class="block text-[11px] text-[#635f59] leading-snug mt-0.5">${w.why}</span>
+                        </span>
+                    </button>`;
+            }).join("");
+            const checks = (p.check || []).map(c => `<li class="flex gap-2"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-[#b85318] flex-shrink-0 mt-0.5"></i><span>${c}</span></li>`).join("");
+            el.innerHTML = `
+                <div class="space-y-3">
+                    <p class="text-[11px] text-[#635f59] leading-snug">Hover or tap a row to light up that wire in the 3D view. Pin tags in the 3D view use the same color as their wire.</p>
+                    <div class="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-[#635f59]">${legend}</div>
+                    <div class="space-y-1.5">${rows}</div>
+                    ${checks ? `<div class="p-3 rounded-xl bg-[#d96b27]/10 border border-[#d96b27]/30">
+                        <div class="text-xs font-semibold text-[#b85318] mb-1.5">Check before you power on</div>
+                        <ul class="space-y-1.5 text-[11px] text-[#2b2a27] leading-snug">${checks}</ul>
+                    </div>` : ""}
+                </div>`;
+            applyWireHighlight();
+        }
+
+        function toggleStepCheck(projId, idx) {
+            if (!checkedSteps[projId]) checkedSteps[projId] = new Set();
+            if (checkedSteps[projId].has(idx)) checkedSteps[projId].delete(idx);
+            else checkedSteps[projId].add(idx);
+            renderTabs();
+        }
+
+        function renderTabs() {
+            const p = currentProject;
+            const doneSet = checkedSteps[p.id] || new Set();
+            document.getElementById("stepsProgressBadge").textContent = `${doneSet.size}/${p.steps.length}`;
+
+            renderWiring();
+
+            // Tab 1: Specs & Controls
+            document.getElementById("tabContent-specs").innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="md:col-span-2 space-y-2.5">
+                        <p class="text-[#2b2a27] leading-relaxed text-xs sm:text-sm">${p.summary}</p>
+                        <div class="flex flex-wrap gap-1.5 pt-1">
+                            ${p.skills.map(s => `<span class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-[#3b6ea5]/12 text-[#2d5785] border border-[#3b6ea5]/25">#${s}</span>`).join("")}
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 md:grid-cols-1 gap-2 text-xs">
+                        <div class="p-2.5 rounded-xl bg-[#ebe9e4] border border-[#d1cdc6]">
+                            <span class="block text-[10px] font-mono uppercase text-[#635f59]">Difficulty</span>
+                            <span class="font-bold text-emerald-700">${p.difficulty}</span>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-[#ebe9e4] border border-[#d1cdc6]">
+                            <span class="block text-[10px] font-mono uppercase text-[#635f59]">Est. Cost</span>
+                            <span class="font-bold text-[#b85318]">${p.cost}</span>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-[#ebe9e4] border border-[#d1cdc6]">
+                            <span class="block text-[10px] font-mono uppercase text-[#635f59]">Build Time</span>
+                            <span class="font-bold text-[#3b6ea5]">${p.time}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Tab 2: BOM
+            document.getElementById("tabContent-bom").innerHTML = `
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                        <thead>
+                            <tr class="border-b border-[#d1cdc6] text-[11px] font-mono uppercase text-[#635f59]">
+                                <th class="pb-2 pr-3">Component</th>
+                                <th class="pb-2 pr-3">Qty</th>
+                                <th class="pb-2">Purpose</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-[#d1cdc6]/60">
+                            ${p.bom.map(item => `
+                                <tr>
+                                    <td class="py-2 pr-3 font-medium text-[#2b2a27]">${item.part}</td>
+                                    <td class="py-2 pr-3 font-mono text-[#d96b27] font-semibold">${item.qty}</td>
+                                    <td class="py-2 text-[#635f59] text-xs">${item.note}</td>
+                                </tr>
+                            `).join("")}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+
+            // Tab 3: Checkable Build Steps
+            document.getElementById("tabContent-steps").innerHTML = `
+                <div class="space-y-2">
+                    ${p.steps.map((step, i) => {
+                        const checked = doneSet.has(i);
+                        return `
+                            <label onclick="toggleStepCheck('${p.id}', ${i})" class="flex items-start gap-3 p-2.5 rounded-xl border transition cursor-pointer ${
+                                checked
+                                    ? 'bg-emerald-600/10 border-emerald-600/30 text-[#635f59] line-through'
+                                    : 'bg-[#ebe9e4]/70 border-[#d1cdc6] text-[#2b2a27] hover:border-[#d96b27]/60'
+                            }">
+                                <span class="flex-shrink-0 w-5 h-5 mt-0.5 rounded-md border flex items-center justify-center ${
+                                    checked
+                                        ? 'bg-emerald-600 border-emerald-600 text-white'
+                                        : 'border-[#b8b0a2] bg-[#f7f6f2] text-[#635f59]'
+                                }">
+                                    ${checked ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : `<span class="text-[10px] font-mono">${i + 1}</span>`}
+                                </span>
+                                <span class="text-xs sm:text-sm leading-relaxed">${step}</span>
+                            </label>
+                        `;
+                    }).join("")}
+                </div>
+            `;
+            refreshIcons();
+        }
+
+        // =====================================================================
+        // 5. THREE.JS 3D VIEWER — CIRCUIT BUILDER
+        //    Every module exposes named pin anchors. Wires are drawn between
+        //    those anchors straight from each project's `wiring` list, so the
+        //    3D view and the Wiring tab can never disagree.
+        // =====================================================================
+        let scene, camera, renderer, assemblyGroup, clock, bbGroup;
+        let animatedParts = [];
+        let explodeParts = [];
+        let wires = [];
+        let labelSprites = [];
+        let pinRegistry = {};
+        let partRegistry = {};
+        let usedPinColors = {};
+        let railUse = {};
+
+        let isAutoRotate = true;
+        let isExploded = false;
+        let isWireframe = false;
+        let isSimulating = true;
+        let isLabels = true;
+        let webglReady = false;
+
+        // Optional external .glb URL (e.g. "./assets/arduino-4b.glb"). Leave empty to use the built-in boards.
+        const CUSTOM_MCU_GLB_URL = "";
+        let cachedMcuGlb = null;
+
+        let isDragging = false;
+        let lastX = 0, lastY = 0;
+        let orbitTheta = 0.72;
+        let orbitPhi = 0.92;
+        let orbitRadius = 9.6;
+        let targetRadius = 9.6;
+
+        // Breadboard geometry (world units). Holes sit on a 0.14 pitch so modules line up with the texture.
+        const BB = { w: 7.0, d: 3.4, h: 0.24, top: 0.12, pitch: 0.14, x0: -3.1, holes: 45 };
+        const RAIL_Z = { VCC: 1.48, GND: 1.32 };
+        const GOLD = 0xd4af37;
+        const BAND = {
+            "220": [0xd62828, 0xd62828, 0x7b4a2a],
+            "470": [0xf2c200, 0x8e44ad, 0x7b4a2a],
+            "10k": [0x7b4a2a, 0x111111, 0xf08c00],
+            "47k": [0xf2c200, 0x8e44ad, 0xf08c00],
+            "100k": [0x7b4a2a, 0x111111, 0xf2c200],
+            "22k": [0xd62828, 0xd62828, 0xf08c00]
+        };
+
+        // ---------- small helpers ----------
+        function cssHex(n) { return "#" + n.toString(16).padStart(6, "0"); }
+
+        function textOn(css) {
+            const n = parseInt(css.slice(1), 16);
+            const lum = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+            return lum > 150 ? "#111111" : "#ffffff";
+        }
+
+        function roundRectPath(ctx, x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.arcTo(x + w, y, x + w, y + h, r);
+            ctx.arcTo(x + w, y + h, x, y + h, r);
+            ctx.arcTo(x, y + h, x, y, r);
+            ctx.arcTo(x, y, x + w, y, r);
+            ctx.closePath();
+        }
+
+        function mat(color, o = {}) {
+            return new THREE.MeshStandardMaterial({
+                color,
+                roughness: o.roughness ?? 0.5,
+                metalness: o.metalness ?? 0.15,
+                emissive: o.emissive ?? 0x000000,
+                emissiveIntensity: o.emissiveIntensity ?? 0,
+                transparent: !!o.transparent,
+                opacity: o.opacity ?? 1,
+                wireframe: isWireframe
+            });
+        }
+
+        function addBox(parent, w, h, d, color, x, y, z, o = {}) {
+            const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, o));
+            m.position.set(x, y, z);
+            m.castShadow = true;
+            parent.add(m);
+            return m;
+        }
+
+        function addCyl(parent, rTop, rBot, h, color, x, y, z, o = {}) {
+            const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, o.seg || 20), mat(color, o));
+            m.position.set(x, y, z);
+            if (o.rx) m.rotation.x = o.rx;
+            if (o.rz) m.rotation.z = o.rz;
+            m.castShadow = true;
+            parent.add(m);
+            return m;
+        }
+
+        function addAnchor(parent, x, y, z) {
+            const a = new THREE.Object3D();
+            a.position.set(x, y, z);
+            parent.add(a);
+            return a;
+        }
+
+        function addLeg(parent, x, y, z, h, o = {}) {
+            return addCyl(parent, 0.012, 0.012, h, 0xc9ced6, x, y, z, Object.assign({ metalness: 0.9, roughness: 0.25, seg: 8 }, o));
+        }
+
+        // Sprite label. Pin labels take the color of their wire so students can match them.
+        function makeSprite(text, o = {}) {
+            const c = document.createElement("canvas");
+            c.width = 192;
+            c.height = 64;
+            const ctx = c.getContext("2d");
+            ctx.fillStyle = o.bg || "#ffffff";
+            roundRectPath(ctx, 3, 3, 186, 58, 14);
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = "rgba(0,0,0,0.55)";
+            ctx.stroke();
+            ctx.fillStyle = o.fg || "#111111";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            let fs = 30;
+            ctx.font = `bold ${fs}px monospace`;
+            while (ctx.measureText(text).width > 170 && fs > 12) {
+                fs -= 2;
+                ctx.font = `bold ${fs}px monospace`;
+            }
+            ctx.fillText(text, 96, 34);
+            const tex = new THREE.CanvasTexture(c);
+            const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+            const sx = o.scaleX || 0.36;
+            sp.scale.set(sx, sx * 64 / 192, 1);
+            sp.renderOrder = 20;
+            sp.visible = isLabels;
+            labelSprites.push(sp);
+            return sp;
+        }
+
+        function registerExplode(obj, extraY) {
+            explodeParts.push({ obj, baseY: obj.position.y, targetY: obj.position.y + extraY });
+        }
+
+        function newPart(id, x, y, z, tag, tagY, explodeDy) {
+            const group = new THREE.Group();
+            group.position.set(x, y, z);
+            assemblyGroup.add(group);
+            const p = { id, group, pins: {}, lc: 0 };
+            partRegistry[id] = p;
+            if (explodeDy !== null && explodeDy !== undefined) registerExplode(group, explodeDy);
+            if (tag) addNameTag(p, tag, tagY ?? 0.7);
+            return p;
+        }
+
+        function addNameTag(p, text, y, x = 0, z = 0) {
+            const s = makeSprite(text, { bg: "#2b2a27", fg: "#ffffff", scaleX: 0.8 });
+            s.position.set(x, y, z);
+            p.group.add(s);
+            return s;
+        }
+
+        function registerPin(p, name, anchor, label, o = {}) {
+            const key = p.id + "." + name;
+            const first = !pinRegistry[key];
+            if (first) pinRegistry[key] = anchor;
+            p.pins[name] = pinRegistry[key];
+            const colName = usedPinColors[key];
+            if (first && colName && !o.noLabel) {
+                const col = WIRE_COLORS[colName] || WIRE_COLORS.white;
+                const s = makeSprite(label || name, { bg: col.css, fg: textOn(col.css), scaleX: 0.38 });
+                s.position.set(0, 0.34 + (p.lc++ % 3) * 0.15, 0);
+                anchor.add(s);
+            }
+        }
+
+        function pinLabelFor(name) {
+            return PIN_ALIAS[name] ? `${name}·${PIN_ALIAS[name]}` : name;
+        }
+
+        // PCB with silkscreen text printed on the top face (pin names match real boards)
+        function pcbMesh(parent, w, t, d, colorHex, x, y, z, silk) {
+            const S = 200;
+            const c = document.createElement("canvas");
+            c.width = Math.max(16, Math.round(w * S));
+            c.height = Math.max(16, Math.round(d * S));
+            const g = c.getContext("2d");
+            g.fillStyle = cssHex(colorHex);
+            g.fillRect(0, 0, c.width, c.height);
+            g.strokeStyle = "rgba(255,255,255,0.18)";
+            g.lineWidth = 2;
+            g.strokeRect(5, 5, c.width - 10, c.height - 10);
+            if (silk) {
+                g.fillStyle = silk.color || "rgba(255,255,255,0.92)";
+                g.textAlign = "center";
+                g.textBaseline = "middle";
+                (silk.names || []).forEach(n => {
+                    g.font = `bold ${n.size || 12}px monospace`;
+                    g.fillText(n.t, (n.x + w / 2) * S, (n.z + d / 2) * S);
+                });
+                if (silk.title) {
+                    g.font = `bold ${silk.titleSize || 16}px sans-serif`;
+                    g.textAlign = "left";
+                    g.fillText(silk.title, ((silk.tx ?? (-w / 2 + 0.1)) + w / 2) * S, ((silk.tz ?? (-d / 2 + 0.15)) + d / 2) * S);
+                }
+            }
+            const tex = new THREE.CanvasTexture(c);
+            const top = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.1, wireframe: isWireframe });
+            const side = mat(colorHex, { roughness: 0.4 });
+            const m = new THREE.Mesh(new THREE.BoxGeometry(w, t, d), [side, side, top, side, side, side]);
+            m.position.set(x, y, z);
+            m.castShadow = true;
+            parent.add(m);
+            return m;
+        }
+
+        // Header whose pins point DOWN into the breadboard. Jumper anchors sit on the board, next to each pin's column.
+        function plugHeader(p, names, xs, zRow, dz = 0.28) {
+            const g = p.group;
+            const drop = BB.top - g.position.y;             // local y of the board surface (negative)
+            const span = xs[xs.length - 1] - xs[0] + BB.pitch;
+            addBox(g, span, 0.17, 0.13, 0x1b1d22, (xs[0] + xs[xs.length - 1]) / 2, -0.12, zRow, { roughness: 0.6 });
+            names.forEach((nm, i) => {
+                if (!nm) return;
+                const h = 0.05 - drop;
+                addBox(g, 0.045, h, 0.045, GOLD, xs[i], (0.05 + drop) / 2, zRow, { metalness: 0.9, roughness: 0.25 });
+                registerPin(p, nm, addAnchor(g, xs[i], drop, zRow + dz), nm);
+            });
+        }
+
+        function centeredXs(n, pitch = BB.pitch) {
+            return Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * pitch);
+        }
+
+        // ---------- backdrop + breadboard texture ----------
+        function createStudioBackdropTexture() {
+            const c = document.createElement("canvas");
+            c.width = 2;
+            c.height = 512;
+            const ctx = c.getContext("2d");
+            const grad = ctx.createLinearGradient(0, 0, 0, c.height);
+            grad.addColorStop(0.0, "#dcdad5");
+            grad.addColorStop(0.58, "#e8dfd1");
+            grad.addColorStop(1.0, "#d8cec0");
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, c.width, c.height);
+            const tex = new THREE.CanvasTexture(c);
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        function createOLEDTexture(lines, accentColor = "#22d3ee") {
+            const c = document.createElement("canvas");
+            c.width = 256;
+            c.height = 128;
+            const ctx = c.getContext("2d");
+            ctx.fillStyle = "#020817";
+            ctx.fillRect(0, 0, c.width, c.height);
+            ctx.fillStyle = accentColor;
+            ctx.fillRect(0, 0, c.width, 22);
+            ctx.fillStyle = "#020817";
+            ctx.font = "bold 13px monospace";
+            ctx.fillText("AEROCIRCUIT TELEMETRY", 10, 15);
+            ctx.fillStyle = accentColor;
+            ctx.font = "bold 20px monospace";
+            (lines || ["SYS READY", "NO SIGNAL", "OK"]).forEach((line, idx) => {
+                ctx.fillText(line, 12, 52 + idx * 28);
+            });
+            const tex = new THREE.CanvasTexture(c);
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        // 100 px per world unit: pixel (x, y) -> world (x/100 - 3.5, y/100 - 1.7)
+        function createBreadboardTexture() {
+            const W = 700, H = 340;
+            const c = document.createElement("canvas");
+            c.width = W;
+            c.height = H;
+            const ctx = c.getContext("2d");
+            ctx.fillStyle = "#edece6";
+            ctx.fillRect(0, 0, W, H);
+            // center DIP channel
+            ctx.fillStyle = "#d9d6ce";
+            ctx.fillRect(0, H / 2 - 14, W, 28);
+            ctx.fillStyle = "#c8c4ba";
+            ctx.fillRect(0, H / 2 - 2, W, 4);
+
+            const hole = (x, y) => { ctx.fillStyle = "#3f3d38"; ctx.fillRect(x - 2.5, y - 2.5, 5, 5); };
+
+            // power rails: [row y, stripe y, color, sign]
+            const rails = [
+                [22, 13, "#dc2626", "+"], [38, 47, "#2563eb", "−"],
+                [302, 293, "#2563eb", "−"], [318, 327, "#dc2626", "+"]
+            ];
+            ctx.font = "bold 16px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            rails.forEach(([y, sy, col, sign]) => {
+                ctx.fillStyle = col;
+                ctx.fillRect(30, sy - 2, W - 60, 4);
+                ctx.fillText(sign, 16, y);
+                for (let k = 0; k < BB.holes; k++) {
+                    if (k % 6 === 5) continue;
+                    hole(40 + 14 * k, y);
+                }
+            });
+
+            // terminal strips (a–e above the channel, f–j below)
+            const topRows = [82, 96, 110, 124, 138];
+            const botRows = [202, 216, 230, 244, 258];
+            ctx.font = "9px monospace";
+            ctx.fillStyle = "#8a857b";
+            "abcde".split("").forEach((ch, i) => ctx.fillText(ch, 22, topRows[i]));
+            "fghij".split("").forEach((ch, i) => ctx.fillText(ch, 22, botRows[i]));
+            for (let k = 0; k < BB.holes; k++) {
+                const x = 40 + 14 * k;
+                topRows.concat(botRows).forEach(y => hole(x, y));
+                if (k % 5 === 0) {
+                    ctx.fillStyle = "#8a857b";
+                    ctx.fillText(String(k + 1), x, 66);
+                    ctx.fillText(String(k + 1), x, 276);
+                }
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.anisotropy = 4;
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        function buildBreadboard() {
+            bbGroup = new THREE.Group();
+            assemblyGroup.add(bbGroup);
+            const top = new THREE.MeshStandardMaterial({ map: createBreadboardTexture(), roughness: 0.72, metalness: 0.05, wireframe: isWireframe });
+            const side = mat(0xe3e0d8, { roughness: 0.75 });
+            const base = new THREE.Mesh(new THREE.BoxGeometry(BB.w, BB.h, BB.d), [side, side, top, side, side, side]);
+            base.receiveShadow = true;
+            base.castShadow = true;
+            bbGroup.add(base);
+            registerExplode(bbGroup, -0.45);
+        }
+
+        // ---------- microcontroller boards ----------
+        const MCU_DEFS = {
+            Arduino: {
+                name: "Arduino Uno / Nano", w: 2.25, d: 1.38, pcb: 0x0b7f86,
+                top: ["D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11"],
+                bottom: ["5V", "3V3", "GND", "GND", "A0", "A1", "A2", "A3", "A4", "A5"]
+            },
+            ESP32: {
+                name: "ESP32 DevKit", w: 2.45, d: 1.3, pcb: 0x1b1f27,
+                top: ["G12", "G13", "G14", "G26", "G27", "G25", "G33", "G32", "G35", "G34", "VN", "VP"],
+                bottom: ["3V3", "GND", "G21", "G22", "G19", "G18", "G5", "G17", "G16", "G4", "G0", "G2"]
+            },
+            Pico: {
+                name: "Raspberry Pi Pico", w: 2.4, d: 0.95, pcb: 0x0f7b3b,
+                top: ["GP4", "GP5", "GP6", "GP7", "GP13", "GP14", "GP15", "GP16", "GP17", "GP18", "GP19", "GP20", "GP21", "GP26"],
+                bottom: ["VBUS", "VSYS", "GND", "3V3", "EN", "GP28", "GP27", "GP22", "GP12", "GP11", "GP10", "GP9", "GP8", "GND"]
+            }
+        };
+
+        function addMaleHeader(p, names, z) {
+            const g = p.group;
+            const n = names.length;
+            const xs = centeredXs(n);
+            addBox(g, n * BB.pitch, 0.1, 0.13, 0x1b1d22, 0, 0.1, z, { roughness: 0.6 });
+            names.forEach((nm, i) => {
+                addBox(g, 0.045, 0.3, 0.045, GOLD, xs[i], 0.2, z, { metalness: 0.9, roughness: 0.25 });
+                registerPin(p, nm, addAnchor(g, xs[i], 0.36, z), pinLabelFor(nm));
+            });
+            return xs;
+        }
+
+        function buildMCU(project, x, z) {
+            const kind = boardKind(project);
+            const def = MCU_DEFS[kind] || MCU_DEFS.Arduino;
+            const p = newPart("mcu", x, 0.3, z, def.name, 0.78, 0.95);
+            const g = p.group;
+            const hz = def.d / 2 - 0.1;
+            const xsT = centeredXs(def.top.length);
+            const xsB = centeredXs(def.bottom.length);
+            const names = [];
+            def.top.forEach((nm, i) => names.push({ t: nm, x: xsT[i], z: -hz + 0.13, size: 11 }));
+            def.bottom.forEach((nm, i) => names.push({ t: nm, x: xsB[i], z: hz - 0.13, size: 11 }));
+            pcbMesh(g, def.w, 0.1, def.d, def.pcb, 0, 0, 0, { names });
+
+            if (kind === "Arduino") {
+                addBox(g, 0.5, 0.26, 0.44, 0xcbd5e1, -def.w / 2 + 0.22, 0.18, -0.12, { metalness: 0.88, roughness: 0.2 });   // USB-B
+                addBox(g, 0.5, 0.36, 0.4, 0x1e293b, -def.w / 2 + 0.24, 0.23, 0.38, { roughness: 0.6 });                        // DC jack
+                addBox(g, 0.5, 0.08, 0.5, 0x0f172a, 0.2, 0.09, 0.02, { roughness: 0.35 });                                    // ATmega
+                const btn = addBox(g, 0.22, 0.07, 0.22, 0xe2e8f0, -0.4, 0.08, 0.18);
+                addCyl(btn, 0.06, 0.06, 0.08, 0xef4444, 0, 0.05, 0);                                                          // reset button
+            } else if (kind === "ESP32") {
+                addBox(g, 1.0, 0.1, 0.78, 0xcbd5e1, 0.35, 0.1, 0, { metalness: 0.85, roughness: 0.25 });                       // WROOM shield
+                addBox(g, 0.34, 0.06, 0.78, 0x0f172a, 1.02, 0.08, 0, { roughness: 0.4 });                                      // antenna keep-out
+                addBox(g, 0.3, 0.14, 0.36, 0xcbd5e1, -def.w / 2 + 0.14, 0.1, 0, { metalness: 0.88, roughness: 0.2 });          // micro-USB
+                [-0.3, 0.3].forEach(bz => {
+                    const b = addBox(g, 0.16, 0.06, 0.16, 0xe2e8f0, -0.65, 0.08, bz);
+                    addCyl(b, 0.04, 0.04, 0.06, 0x14161b, 0, 0.04, 0);
+                });
+            } else {
+                addBox(g, 0.26, 0.12, 0.34, 0xcbd5e1, -def.w / 2 + 0.1, 0.1, 0, { metalness: 0.88, roughness: 0.2 });          // micro-USB
+                addBox(g, 0.34, 0.06, 0.34, 0x14161b, 0.1, 0.08, 0, { roughness: 0.35 });                                      // RP2040
+                addBox(g, 0.22, 0.05, 0.16, 0x14161b, 0.62, 0.075, 0.05);                                                       // flash chip
+                addBox(g, 0.2, 0.06, 0.12, 0xf1efe9, -0.62, 0.08, 0.0);                                                         // BOOTSEL
+            }
+            addMaleHeader(p, def.top, -hz);
+            addMaleHeader(p, def.bottom, hz);
+            maybeAttachGlb(p);
+            return p;
+        }
+
+        function maybeAttachGlb(p) {
+            if (!CUSTOM_MCU_GLB_URL || typeof THREE.GLTFLoader !== "function") return;
+            const apply = (sceneObj) => {
+                const clone = sceneObj.clone(true);
+                clone.scale.set(0.035, 0.035, 0.035);
+                clone.position.set(0, 0.14, 0);
+                p.group.add(clone);
+            };
+            if (cachedMcuGlb) {
+                apply(cachedMcuGlb);
+            } else {
+                new THREE.GLTFLoader().load(CUSTOM_MCU_GLB_URL, gltf => {
+                    cachedMcuGlb = gltf.scene;
+                    apply(cachedMcuGlb);
+                }, undefined, () => { /* built-in board stays if the .glb is missing */ });
+            }
+        }
+
+        // ---------- modules that plug into the breadboard ----------
+        function buildOLED(id, x, z, lines) {
+            const p = newPart(id, x, 0.34, z, "OLED SSD1306", 0.55, 0.9);
+            const g = p.group;
+            const names = ["GND", "VCC", "SCL", "SDA"];
+            const xs = centeredXs(4);
+            pcbMesh(g, 1.36, 0.07, 1.12, 0x1e3a8a, 0, 0, 0, {
+                names: names.map((n, i) => ({ t: n, x: xs[i], z: 0.34, size: 12 }))
+            });
+            [[-0.6, -0.46], [0.6, -0.46], [-0.6, 0.46], [0.6, 0.46]].forEach(([sx, sz]) => {
+                addCyl(g, 0.05, 0.05, 0.09, 0xcbd5e1, sx, 0.01, sz, { metalness: 0.9, roughness: 0.2 });
+            });
+            addBox(g, 1.2, 0.03, 0.62, 0x090d16, 0, 0.05, -0.12, { roughness: 0.15, metalness: 0.3 });
+            const screen = new THREE.Mesh(
+                new THREE.PlaneGeometry(1.1, 0.5),
+                new THREE.MeshBasicMaterial({ map: createOLEDTexture(lines, "#22d3ee"), wireframe: isWireframe })
+            );
+            screen.rotation.x = -Math.PI / 2;
+            screen.position.set(0, 0.067, -0.12);
+            g.add(screen);
+            plugHeader(p, names, xs, 0.46);
+            return p;
+        }
+
+        function buildBMP(id, x, z) {
+            const p = newPart(id, x, 0.34, z, "BMP280 pressure", 0.5, 0.9);
+            const g = p.group;
+            const names = ["VCC", "GND", "SCL", "SDA"];
+            const xs = centeredXs(4);
+            pcbMesh(g, 0.95, 0.07, 0.7, 0x5b3fa3, 0, 0, 0, {
+                names: names.map((n, i) => ({ t: n, x: xs[i], z: 0.16, size: 12 }))
+            });
+            addBox(g, 0.24, 0.07, 0.24, 0xcbd5e1, 0.18, 0.07, -0.1, { metalness: 0.9, roughness: 0.18 });  // metal-lid sensor
+            plugHeader(p, names, xs, 0.26);
+            return p;
+        }
+
+        function buildIMU(id, x, z) {
+            const p = newPart(id, x, 0.34, z, "MPU-6050 gyro", 0.5, 0.9);
+            const g = p.group;
+            const names = ["VCC", "GND", "SCL", "SDA", "XDA", "XCL", "AD0", "INT"];
+            const xs = centeredXs(8);
+            pcbMesh(g, 1.2, 0.07, 0.62, 0x1d4ed8, 0, 0, 0, {
+                names: names.map((n, i) => ({ t: n, x: xs[i], z: 0.14, size: 10 }))
+            });
+            addBox(g, 0.22, 0.05, 0.22, 0x14161b, 0, 0.06, -0.1, { roughness: 0.35 });
+            plugHeader(p, names, xs, 0.23);
+            return p;
+        }
+
+        function buildPulse(id, x, z) {
+            const p = newPart(id, x, 0.34, z, "Pulse sensor", 0.55, 0.9);
+            const g = p.group;
+            addCyl(g, 0.3, 0.3, 0.07, 0x15803d, 0, 0, 0, { roughness: 0.4, seg: 32 });
+            addBox(g, 0.12, 0.03, 0.12, 0x22c55e, -0.1, 0.05, -0.04, { emissive: 0x22c55e, emissiveIntensity: 0.6 });
+            addBox(g, 0.1, 0.03, 0.1, 0x14161b, 0.1, 0.05, -0.04);
+            plugHeader(p, ["S", "VCC", "GND"], centeredXs(3), 0.2);
+            return p;
+        }
+
+        function buildPot(id, x, z) {
+            const gy = BB.top + 0.2;
+            const p = newPart(id, x, gy, z, "10kΩ potentiometer", 0.7, 0.9);
+            const g = p.group;
+            addBox(g, 0.52, 0.28, 0.5, 0x1d4ed8, 0, 0, 0, { roughness: 0.5 });
+            addCyl(g, 0.07, 0.07, 0.12, 0xcbd5e1, 0, 0.2, 0, { metalness: 0.9, roughness: 0.2 });
+            const knob = new THREE.Group();
+            knob.position.set(0, 0.3, 0);
+            g.add(knob);
+            addCyl(knob, 0.19, 0.19, 0.14, 0xf1efe9, 0, 0, 0, { roughness: 0.6 });
+            addBox(knob, 0.3, 0.03, 0.04, 0x1b1d22, 0, 0.08, 0);
+            p.knob = knob;
+            const xs = centeredXs(3);
+            ["GND", "WIPER", "VCC"].forEach((nm, i) => {
+                addBox(g, 0.045, 0.15, 0.045, GOLD, xs[i], -0.135, 0.22, { metalness: 0.9, roughness: 0.25 });
+                registerPin(p, nm, addAnchor(g, xs[i], BB.top - gy, 0.22 + 0.28), nm === "WIPER" ? "W" : nm);
+            });
+            return p;
+        }
+
+        function buildNE555(id, x, z) {
+            const p = newPart(id, x, BB.top, z, "NE555 timer", 0.6, 0.9);
+            const g = p.group;
+            const tc = document.createElement("canvas");
+            tc.width = 124;
+            tc.height = 72;
+            const t = tc.getContext("2d");
+            t.fillStyle = "#1b1d22";
+            t.fillRect(0, 0, 124, 72);
+            t.fillStyle = "#14161b";
+            t.beginPath();
+            t.arc(0, 36, 11, -Math.PI / 2, Math.PI / 2);
+            t.fill();
+            t.fillStyle = "#9aa1ac";
+            t.beginPath();
+            t.arc(13, 59, 4, 0, Math.PI * 2);
+            t.fill();
+            t.font = "bold 26px sans-serif";
+            t.textAlign = "center";
+            t.textBaseline = "middle";
+            t.fillText("NE555", 66, 36);
+            const topMat = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(tc), roughness: 0.4, wireframe: isWireframe });
+            const side = mat(0x14161b, { roughness: 0.5 });
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.36), [side, side, topMat, side, side, side]);
+            body.position.set(0, 0.11, 0);
+            body.castShadow = true;
+            g.add(body);
+            const xs = centeredXs(4);
+            for (let i = 0; i < 4; i++) {
+                const nFront = i + 1;        // pins 1-4 run along the front (+z), left to right
+                const nBack = 8 - i;         // pins 8-5 run along the back (-z), left to right
+                [[nFront, 1], [nBack, -1]].forEach(([n, s]) => {
+                    addBox(g, 0.045, 0.1, 0.04, 0xc9ced6, xs[i], 0.05, s * 0.2, { metalness: 0.9, roughness: 0.25 });
+                    registerPin(p, String(n), addAnchor(g, xs[i], 0, s * (0.2 + 0.29)), `${n} ${NE555_FN[n]}`);
+                });
+            }
+            return p;
+        }
+
+        function buildRPair(id, x, z, ohms, tags) {
+            const p = newPart(id, x, BB.top, z, null, 0, 0.9);
+            const g = p.group;
+            const by = 0.14;
+            const place = (cx, ohm, tag) => {
+                addCyl(g, 0.06, 0.06, 0.4, 0xd8b878, cx, by, 0, { rz: Math.PI / 2, roughness: 0.7 });
+                const b = BAND[ohm] || BAND["220"];
+                [-0.13, -0.065, 0, 0.12].forEach((dx, i) => {
+                    addCyl(g, 0.063, 0.063, 0.028, i < 3 ? b[i] : 0xc8a951, cx + dx, by, 0, { rz: Math.PI / 2 });
+                });
+                addNameTag(p, tag, 0.42, cx, 0);
+            };
+            place(-0.45, ohms[0], tags[0]);
+            place(0.45, ohms[1], tags[1]);
+            const hl = (x1, x2) => addLeg(g, (x1 + x2) / 2, by, 0, Math.abs(x2 - x1), { rz: Math.PI / 2 });
+            hl(-0.9, -0.65);
+            hl(-0.25, 0.25);
+            hl(0.65, 0.9);
+            [-0.9, 0, 0.9].forEach(px => addLeg(g, px, by / 2, 0, by));
+            registerPin(p, "TOP", addAnchor(g, -0.9, 0, 0.28), "R1 end");
+            registerPin(p, "MID", addAnchor(g, 0, 0, 0.28), "junction");
+            registerPin(p, "BOT", addAnchor(g, 0.9, 0, 0.28), "R2 end");
+            return p;
+        }
+
+        function buildCap(id, x, z, tag) {
+            const p = newPart(id, x, BB.top, z, tag, 0.62, 0.9);
+            const g = p.group;
+            addCyl(g, 0.13, 0.13, 0.3, 0x1e3a8a, 0, 0.21, 0, { roughness: 0.5, seg: 24 });
+            addCyl(g, 0.131, 0.131, 0.28, 0xc9ced6, 0, 0.21, 0, { seg: 12 });
+            const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.133, 0.133, 0.28, 12, 1, false, -Math.PI / 2 - 0.35, 0.7), mat(0xc9ced6));
+            stripe.position.set(0, 0.21, 0);
+            g.add(stripe);
+            addLeg(g, -0.07, 0.03, 0, 0.12);
+            addLeg(g, 0.07, 0.03, 0, 0.12);
+            registerPin(p, "MINUS", addAnchor(g, -0.07, 0, 0.28), "−");
+            registerPin(p, "PLUS", addAnchor(g, 0.07, 0, 0.28), "+");
+            return p;
+        }
+
+        function buildLED(id, x, z0, color, o = {}) {
+            const p = newPart(id, x, BB.top, z0, null, 0, 1.0);
+            const g = p.group;
+            const lit = o.lit !== false;
+            const ohm = o.ohm || "220";
+            // series resistor lies along z in the anode's column
+            addCyl(g, 0.055, 0.055, 0.3, 0xd8b878, -0.07, 0.13, -0.38, { rx: Math.PI / 2, roughness: 0.7 });
+            const b = BAND[ohm] || BAND["220"];
+            [-0.09, -0.045, 0, 0.085].forEach((dz, i) => {
+                addCyl(g, 0.058, 0.058, 0.024, i < 3 ? b[i] : 0xc8a951, -0.07, 0.13, -0.38 + dz, { rx: Math.PI / 2 });
+            });
+            addLeg(g, -0.07, 0.065, -0.62, 0.13);
+            addLeg(g, -0.07, 0.065, -0.14, 0.13);
+            addLeg(g, -0.07, 0.13, -0.575, 0.09, { rx: Math.PI / 2 });
+            addLeg(g, -0.07, 0.13, -0.185, 0.09, { rx: Math.PI / 2 });
+            // LED: long leg = anode, short leg = cathode
+            addLeg(g, -0.07, 0.2, 0, 0.4);
+            addLeg(g, 0.07, 0.15, 0, 0.3);
+            const bm = mat(color, { emissive: color, emissiveIntensity: lit ? 0.7 : 0.05, transparent: true, opacity: 0.93 });
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.18, 20), bm);
+            body.position.set(0, 0.5, 0);
+            g.add(body);
+            const dome = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), bm);
+            dome.position.set(0, 0.59, 0);
+            g.add(dome);
+            addCyl(g, 0.115, 0.115, 0.02, color, 0, 0.42, 0, { transparent: true, opacity: 0.9 });
+            registerPin(p, "IN", addAnchor(g, -0.07, 0, -0.62 - 0.28), `${ohm}Ω`);
+            registerPin(p, "K", addAnchor(g, 0.07, 0, 0.28), "−", { noLabel: true });
+            p.dome = dome;
+            if (o.anim) animatedParts.push({ obj: dome, type: o.anim, idx: o.idx || 0 });
+            return p;
+        }
+
+        // ---------- free-standing modules ----------
+        function buildUS(id, x, z, o = {}) {
+            const onBoard = o.onBoard !== false;
+            const y = o.y ?? (BB.top + 0.725);
+            const p = newPart(id, x, y, z, "HC-SR04 ultrasonic", 0.68, o.noExplode ? null : 1.1);
+            const g = p.group;
+            addBox(g, 1.64, 0.86, 0.07, 0x0369a1, 0, 0, 0, { roughness: 0.4 });
+            [-0.42, 0.42].forEach(tx => {
+                addCyl(g, 0.28, 0.28, 0.42, 0xcbd5e1, tx, 0, 0.245, { rx: Math.PI / 2, metalness: 0.88, roughness: 0.18 });
+                addCyl(g, 0.22, 0.22, 0.44, 0x334155, tx, 0, 0.245, { rx: Math.PI / 2, metalness: 0.5, roughness: 0.8 });
+            });
+            const names = ["VCC", "TRIG", "ECHO", "GND"];
+            const xs = [-0.21, -0.07, 0.07, 0.21];
+            addBox(g, 0.56, 0.1, 0.13, 0x1b1d22, 0, -0.48, 0, { roughness: 0.6 });
+            names.forEach((nm, i) => {
+                if (onBoard) {
+                    addBox(g, 0.045, 0.3, 0.045, GOLD, xs[i], -0.575, 0, { metalness: 0.9, roughness: 0.25 });
+                    registerPin(p, nm, addAnchor(g, xs[i], BB.top - y, 0.28), nm);
+                } else {
+                    addBox(g, 0.045, 0.14, 0.045, GOLD, xs[i], -0.55, 0, { metalness: 0.9, roughness: 0.25 });
+                    registerPin(p, nm, addAnchor(g, xs[i], -0.64, 0), nm);
+                }
+            });
+            return p;
+        }
+
+        function buildServo(id, x, z, tag = "SG90 servo") {
+            const bodyH = 0.46;
+            const y = BB.top + bodyH / 2;
+            const p = newPart(id, x, y, z, tag, 0.78, 0.9);
+            const g = p.group;
+            addBox(g, 0.9, bodyH, 0.42, 0x2563eb, 0, 0, 0, { roughness: 0.4 });
+            addBox(g, 1.3, 0.05, 0.42, 0x2563eb, 0, 0.1, 0, { roughness: 0.4 });
+            addBox(g, 0.28, 0.12, 0.3, 0x1d4ed8, 0.22, bodyH / 2 + 0.06, 0);
+            const horn = new THREE.Group();
+            horn.position.set(0.22, bodyH / 2 + 0.14, 0);
+            g.add(horn);
+            addCyl(horn, 0.1, 0.1, 0.05, 0xf1efe9, 0, 0, 0);
+            addBox(horn, 0.62, 0.04, 0.11, 0xf1efe9, 0.2, 0.025, 0);
+            p.horn = horn;
+            // 3-wire lead ending in a 3-pin connector: brown = GND, red = VCC, orange = SIG
+            const cols = [0x7b4a2a, 0xd62828, 0xf08c00];
+            const names = ["GND", "VCC", "SIG"];
+            const xs = centeredXs(3);
+            const cy = BB.top + 0.07 - y;
+            cols.forEach((c, i) => addBox(g, 0.035, 0.035, 0.62, c, xs[i], -0.15, 0.21 + 0.31));
+            addBox(g, 0.46, 0.14, 0.14, 0x14161b, 0, cy, 0.9, { roughness: 0.6 });
+            names.forEach((nm, i) => registerPin(p, nm, addAnchor(g, xs[i], cy + 0.07, 0.9), nm));
+            return p;
+        }
+
+        function buildBattery(id, x, z, o) {
+            const p = newPart(id, x, BB.top + o.h / 2, z, o.tag, o.h / 2 + 0.34, 0.9);
+            const g = p.group;
+            addBox(g, o.w, o.h, o.d, o.color, 0, 0, 0, { roughness: 0.5 });
+            addBox(g, o.w * 0.8, o.h * 0.45, 0.012, o.accent, 0, 0, o.d / 2 + 0.006, { roughness: 0.7 });
+            addCyl(g, 0.07, 0.07, 0.1, 0xd62828, -o.w * 0.25, o.h / 2 + 0.05, 0, { metalness: 0.7 });
+            addCyl(g, 0.07, 0.07, 0.1, 0x2a2d33, o.w * 0.25, o.h / 2 + 0.05, 0, { metalness: 0.7 });
+            registerPin(p, "PLUS", addAnchor(g, -o.w * 0.25, o.h / 2 + 0.1, 0), "+");
+            registerPin(p, "MINUS", addAnchor(g, o.w * 0.25, o.h / 2 + 0.1, 0), "−");
+            return p;
+        }
+
+        function buildHall(id, x, y, z) {
+            const p = newPart(id, x, y, z, "Hall sensor", 0.42, 1.0);
+            const g = p.group;
+            addBox(g, 0.26, 0.2, 0.1, 0x14161b, 0, 0, 0, { roughness: 0.5 });
+            const post = (0.1 + BB.top - y);
+            addBox(g, 0.06, 0.1 - (BB.top - y), 0.05, 0x94a3b8, 0, post / 2, -0.08, { metalness: 0.6 });
+            const names = ["VCC", "GND", "OUT"];
+            const xs = [-0.1, 0, 0.1];
+            names.forEach((nm, i) => {
+                addBox(g, 0.03, 0.16, 0.03, 0xc9ced6, xs[i], -0.18, 0, { metalness: 0.9, roughness: 0.25 });
+                registerPin(p, nm, addAnchor(g, xs[i], -0.27, 0), nm);
+            });
+            return p;
+        }
+
+        function buildRotor(id, x, z) {
+            const p = newPart(id, x, BB.top, z, "Cup rotor", 1.5, 0.9);
+            const g = p.group;
+            addCyl(g, 0.07, 0.09, 0.95, 0x64748b, 0, 0.475, 0, { metalness: 0.8 });
+            const rotor = new THREE.Group();
+            rotor.position.set(0, 1.0, 0);
+            g.add(rotor);
+            addCyl(rotor, 0.16, 0.16, 0.18, 0x334155, 0, 0, 0);
+            for (let i = 0; i < 3; i++) {
+                const angle = (i * Math.PI * 2) / 3;
+                const arm = addBox(rotor, 0.95, 0.05, 0.05, 0x94a3b8, Math.cos(angle) * 0.45, 0, Math.sin(angle) * 0.45, { metalness: 0.8 });
+                arm.rotation.y = -angle;
+                const cup = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12, 0, Math.PI), mat(0xd96b27));
+                cup.position.set(Math.cos(angle) * 0.92, 0, Math.sin(angle) * 0.92);
+                cup.rotation.y = -angle + Math.PI / 2;
+                rotor.add(cup);
+            }
+            addCyl(rotor, 0.05, 0.05, 0.05, 0xd62828, 0.3, -0.12, 0, { metalness: 0.7 });   // magnet the Hall sensor detects
+            animatedParts.push({ obj: rotor, type: "spin" });
+            return p;
+        }
+
+        function buildCradle(id, x, z) {
+            const p = newPart(id, x, 1.3, z, "Camera cradle", 0.55, 1.2);
+            const g = p.group;
+            addBox(g, 1.1, 0.55, 0.65, 0x334155, 0, 0, 0);
+            addCyl(g, 0.2, 0.24, 0.35, 0x0f172a, 0, 0, 0.38, { rx: Math.PI / 2, metalness: 0.75 });
+            animatedParts.push({ obj: g, type: "gimbalBalance" });
+            return p;
+        }
+
+        // ---------- per-project layouts ----------
+        const PROJECT_BUILDERS = {};
+        const LED_COLORS = { white: 0xf8fafc, red: 0xef4444, green: 0x22c55e, yellow: 0xf59e0b };
+
+        PROJECT_BUILDERS["altimeter"] = p => {
+            buildMCU(p, -2.1, 0.0);
+            buildBMP("bmp", -0.35, 0.05);
+            buildOLED("oled", 1.35, 0.0, p.oledLines);
+        };
+        PROJECT_BUILDERS["apogee-logger"] = PROJECT_BUILDERS["altimeter"];
+
+        PROJECT_BUILDERS["artificial-horizon"] = p => {
+            buildMCU(p, -2.1, 0.0);
+            buildIMU("imu", -0.4, 0.05);
+            buildOLED("oled", 1.35, 0.0, p.oledLines);
+            animatedParts.push({ obj: assemblyGroup, type: "gentleTilt" });
+        };
+
+        PROJECT_BUILDERS["vhf-meter"] = p => {
+            buildMCU(p, -2.1, 0.0);
+            buildOLED("oled", -0.25, 0.0, p.oledLines);
+            const cols = [LED_COLORS.red, LED_COLORS.yellow, LED_COLORS.yellow, LED_COLORS.green, LED_COLORS.green];
+            cols.forEach((c, i) => buildLED("led" + (i + 1), 1.2 + i * 0.45, 0.78, c, { anim: "meter", idx: i }));
+        };
+
+        PROJECT_BUILDERS["strobe-beacon"] = p => {
+            buildBattery("bat", -2.75, 0.15, { w: 0.95, h: 0.5, d: 0.62, color: 0x2f343c, accent: 0xf2b705, tag: "9V battery" });
+            buildNE555("ne555", -1.35, 0.0);
+            buildRPair("rc", 0.95, -0.62, ["10k", "47k"], ["R1 10kΩ", "R2 47kΩ"]);
+            buildCap("cap", 2.55, -0.62, "10µF");
+            buildLED("ledW", 0.3, 0.8, LED_COLORS.white, { ohm: "470", anim: "strobe" });
+            buildLED("ledR", 0.85, 0.8, LED_COLORS.red, { ohm: "470" });
+            buildLED("ledG", 1.4, 0.8, LED_COLORS.green, { ohm: "470" });
+        };
+
+        PROJECT_BUILDERS["crack-tester"] = p => {
+            buildMCU(p, -2.1, 0.0);
+            buildUS("us", -0.25, 0.1);
+            buildOLED("oled", 1.5, 0.0, p.oledLines);
+            buildLED("ledG", 2.65, 0.78, LED_COLORS.green, { lit: true });
+            buildLED("ledR", 3.1, 0.78, LED_COLORS.red, { lit: false });
+        };
+
+        PROJECT_BUILDERS["auto-hover"] = p => {
+            buildMCU(p, -2.1, 0.0);
+            buildUS("us", -0.1, 0.1);
+            buildOLED("oled", 1.85, 0.0, p.oledLines);
+        };
+
+        PROJECT_BUILDERS["radar-sweep"] = p => {
+            buildMCU(p, -2.1, 0.0);
+            const servo = buildServo("servo", 0.0, 0.0);
+            const us = buildUS("us", 0, 0, { onBoard: false, y: 0.5, noExplode: true });
+            servo.horn.add(us.group);
+            us.group.position.set(0.2, 0.5, 0);
+            animatedParts.push({ obj: servo.horn, type: "sweep", amp: 1.15, speed: 1.4, dir: 1 });
+            buildOLED("oled", 1.95, 0.0, p.oledLines);
+        };
+
+        PROJECT_BUILDERS["papi-lights"] = p => {
+            buildMCU(p, -2.1, 0.0);
+            const pot = buildPot("pot", -0.35, 0.05);
+            animatedParts.push({ obj: pot.knob, type: "papiKnob" });
+            const cols = [LED_COLORS.white, LED_COLORS.white, LED_COLORS.red, LED_COLORS.red];
+            cols.forEach((c, i) => buildLED("led" + (i + 1), 0.8 + i * 0.5, 0.78, c, { anim: "papi", idx: i }));
+        };
+
+        PROJECT_BUILDERS["pitot-anemometer"] = p => {
+            buildMCU(p, -2.1, 0.0);
+            buildOLED("oled", -0.2, 0.0, p.oledLines);
+            buildRotor("rotor", 1.9, 0.1);
+            buildHall("hall", 2.2, BB.top + 0.71, 0.1);
+        };
+
+        PROJECT_BUILDERS["battery-monitor"] = p => {
+            buildMCU(p, -2.1, 0.0);
+            buildOLED("oled", -0.2, 0.0, p.oledLines);
+            buildRPair("rc", 1.4, -0.62, ["100k", "22k"], ["R1 100kΩ", "R2 22kΩ"]);
+            buildBattery("bat", 2.85, 0.1, { w: 1.1, h: 0.65, d: 0.75, color: 0x3b4252, accent: 0xf59e0b, tag: "12V battery" });
+            buildLED("ledG", 0.7, 0.8, LED_COLORS.green, { lit: true });
+            buildLED("ledY", 1.15, 0.8, LED_COLORS.yellow, { lit: false });
+            buildLED("ledR", 1.6, 0.8, LED_COLORS.red, { lit: false });
+        };
+
+        PROJECT_BUILDERS["servo-gimbal"] = p => {
+            buildMCU(p, -2.1, 0.0);
+            buildIMU("imu", -0.45, 0.05);
+            buildServo("servoP", 0.85, 0.0, "Pitch servo");
+            const roll = buildServo("servoR", 2.3, 0.0, "Roll servo");
+            animatedParts.push({ obj: roll.horn, type: "sweep", amp: 0.5, speed: 1.2, dir: 1 });
+            buildCradle("cradle", 2.5, 0.0);
+        };
+
+        PROJECT_BUILDERS["arm-joint"] = p => {
+            buildMCU(p, -2.1, 0.0);
+            const pot = buildPot("pot", -0.35, 0.05);
+            const servo = buildServo("servo", 1.4, 0.0);
+            addBox(servo.horn, 1.0, 0.05, 0.14, 0x94a3b8, 0.5, 0.06, 0, { metalness: 0.7 });
+            animatedParts.push({ obj: servo.horn, type: "sweep", amp: 0.9, speed: 1.2, dir: 1 });
+            animatedParts.push({ obj: pot.knob, type: "sweep", amp: 0.9, speed: 1.2, dir: 1 });
+        };
+
+        PROJECT_BUILDERS["pulse-monitor"] = p => {
+            buildMCU(p, -2.1, 0.0);
+            buildPulse("pulse", -0.4, 0.05);
+            buildOLED("oled", 1.2, 0.0, p.oledLines);
+            buildLED("led", 2.85, 0.78, LED_COLORS.red, { anim: "pulse" });
+        };
+
+        PROJECT_BUILDERS.__default = p => {
+            buildMCU(p, -2.1, 0.0);
+            buildOLED("oled", 1.35, 0.0, p.oledLines);
+        };
+
+        // ---------- wires ----------
+        function anchorX(obj) {
+            const v = new THREE.Vector3();
+            obj.getWorldPosition(v);
+            assemblyGroup.worldToLocal(v);
+            return v.x;
+        }
+
+        function railAnchor(kind, nearX) {
+            const used = railUse[kind] || (railUse[kind] = new Set());
+            let idx = Math.round((nearX - BB.x0) / BB.pitch);
+            idx = Math.max(0, Math.min(BB.holes - 1, idx));
+            const ok = k => k >= 0 && k < BB.holes && (k % 6) !== 5 && !used.has(k);
+            let pick = -1;
+            for (let d = 0; d < BB.holes && pick < 0; d++) {
+                if (ok(idx + d)) pick = idx + d;
+                else if (ok(idx - d)) pick = idx - d;
+            }
+            if (pick < 0) pick = idx;
+            used.add(pick);
+            return addAnchor(bbGroup, BB.x0 + pick * BB.pitch, BB.top, RAIL_Z[kind]);
+        }
+
+        function resolveEnd(key, otherKey) {
+            if (key.startsWith("rail.")) {
+                const other = pinRegistry[otherKey];
+                return railAnchor(key.split(".")[1], other ? anchorX(other) : 0);
+            }
+            return pinRegistry[key] || null;
+        }
+
+        function makeWire(index, A, B, colorName) {
+            const col = WIRE_COLORS[colorName] || WIRE_COLORS.white;
+            const group = new THREE.Group();
+            const tube = new THREE.Mesh(new THREE.BufferGeometry(), mat(col.hex, { roughness: 0.45, metalness: 0.05, transparent: true }));
+            const hMat = mat(0x16181d, { roughness: 0.55, transparent: true });
+            const hGeo = new THREE.BoxGeometry(0.085, 0.16, 0.085);
+            const hA = new THREE.Mesh(hGeo, hMat);
+            const hB = new THREE.Mesh(hGeo, hMat);
+            group.add(tube, hA, hB);
+            assemblyGroup.add(group);
+            const w = { index, A, B, col, group, tube, hA, hB, hl: false, dirty: true, lift: 0.32 + (index % 6) * 0.07, last: [0, 0, 0, 0, 0, 0] };
+            wires.push(w);
+            return w;
+        }
+
+        function buildWires(project) {
+            assemblyGroup.updateMatrixWorld(true);
+            (project.wiring || []).forEach((w, i) => {
+                const A = resolveEnd(w.a, w.b);
+                const B = resolveEnd(w.b, w.a);
+                if (!A || !B) {
+                    console.warn("AeroCircuit: wire skipped (pin not modeled):", w.a, "->", w.b);
+                    return;
+                }
+                makeWire(i, A, B, w.c);
+            });
+        }
+
+        const _va = { x: 0, y: 0, z: 0 };
+        function updateWires(force) {
+            if (!wires.length) return;
+            assemblyGroup.updateMatrixWorld(true);
+            const va = new THREE.Vector3();
+            const vb = new THREE.Vector3();
+            wires.forEach(w => {
+                w.A.getWorldPosition(va);
+                w.B.getWorldPosition(vb);
+                assemblyGroup.worldToLocal(va);
+                assemblyGroup.worldToLocal(vb);
+                const L = w.last;
+                const delta = Math.abs(va.x - L[0]) + Math.abs(va.y - L[1]) + Math.abs(va.z - L[2]) +
+                              Math.abs(vb.x - L[3]) + Math.abs(vb.y - L[4]) + Math.abs(vb.z - L[5]);
+                if (!force && !w.dirty && delta < 1e-4) return;
+                L[0] = va.x; L[1] = va.y; L[2] = va.z; L[3] = vb.x; L[4] = vb.y; L[5] = vb.z;
+                w.dirty = false;
+                w.hA.position.set(va.x, va.y + 0.08, va.z);
+                w.hB.position.set(vb.x, vb.y + 0.08, vb.z);
+                const s = new THREE.Vector3(va.x, va.y + 0.16, va.z);
+                const e = new THREE.Vector3(vb.x, vb.y + 0.16, vb.z);
+                const dist = s.distanceTo(e);
+                const top = Math.max(s.y, e.y) + Math.min(1.1, w.lift + dist * 0.16);
+                const m1 = new THREE.Vector3(THREE.MathUtils.lerp(s.x, e.x, 0.28), top, THREE.MathUtils.lerp(s.z, e.z, 0.28));
+                const m2 = new THREE.Vector3(THREE.MathUtils.lerp(s.x, e.x, 0.72), top, THREE.MathUtils.lerp(s.z, e.z, 0.72));
+                const curve = new THREE.CatmullRomCurve3([s, m1, m2, e]);
+                w.tube.geometry.dispose();
+                w.tube.geometry = new THREE.TubeGeometry(curve, 28, w.hl ? 0.042 : 0.026, 8, false);
+            });
+        }
+
+        function highlightWires3D(active) {
+            wires.forEach(w => {
+                const on = active === w.index;
+                const dim = active >= 0 && !on;
+                w.tube.material.opacity = dim ? 0.15 : 1;
+                w.hA.material.opacity = dim ? 0.15 : 1;
+                w.tube.material.emissive.setHex(on ? w.col.hex : 0x000000);
+                w.tube.material.emissiveIntensity = on ? 0.6 : 0;
+                w.hl = on;
+                w.dirty = true;
+            });
+        }
+
+        // ---------- assembling a project ----------
+        function disposeTree(obj) {
+            obj.traverse(o => {
+                if (o.geometry && !o.isSprite) o.geometry.dispose();
+                if (o.material) {
+                    (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+                        if (m.map) m.map.dispose();
+                        m.dispose();
+                    });
+                }
+            });
+        }
+
+        function clearAssembly() {
+            while (assemblyGroup.children.length > 0) {
+                const c = assemblyGroup.children[0];
+                assemblyGroup.remove(c);
+                disposeTree(c);
+            }
+            assemblyGroup.rotation.set(0, 0, 0);
+            animatedParts = [];
+            explodeParts = [];
+            wires = [];
+            labelSprites = [];
+            pinRegistry = {};
+            partRegistry = {};
+            railUse = {};
+        }
+
+        function build3DModel(project) {
+            if (!webglReady) return;
+            clearAssembly();
+            usedPinColors = {};
+            (project.wiring || []).forEach(w => {
+                [w.a, w.b].forEach(k => {
+                    if (!k.startsWith("rail.") && !usedPinColors[k]) usedPinColors[k] = w.c;
+                });
+            });
+            buildBreadboard();
+            (PROJECT_BUILDERS[project.id] || PROJECT_BUILDERS.__default)(project);
+            assemblyGroup.updateMatrixWorld(true);
+            buildWires(project);
+            updateWires(true);
+            highlightWires3D(typeof activeWire === "function" ? activeWire() : -1);
+        }
+
+        // ---------- scene setup + render loop ----------
+        function showViewportMessage(msg) {
+            const host = document.getElementById("scene3d").parentElement;
+            let box = document.getElementById("viewportMsg");
+            if (!box) {
+                box = document.createElement("div");
+                box.id = "viewportMsg";
+                box.className = "absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-[#635f59]";
+                host.appendChild(box);
+            }
+            box.textContent = msg;
+        }
+
+        function init3D() {
+            if (typeof THREE === "undefined") {
+                showViewportMessage("The 3D viewer could not load (Three.js is blocked or offline). The wiring guide and parts list still work.");
+                return;
+            }
+            const canvas = document.getElementById("scene3d");
+            const container = canvas.parentElement;
+            try {
+                clock = new THREE.Clock();
+                scene = new THREE.Scene();
+                scene.background = createStudioBackdropTexture();
+                scene.fog = new THREE.FogExp2(0xe2d9cb, 0.02);
+
+                camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+                updateCameraPosition();
+
+                renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                renderer.setSize(container.clientWidth, container.clientHeight);
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            } catch (err) {
+                console.error(err);
+                showViewportMessage("This browser could not start WebGL, so the 3D view is unavailable. The wiring guide and parts list still work.");
+                return;
+            }
+
+            scene.add(new THREE.AmbientLight(0xfffaf2, 0.85));
+            const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+            keyLight.position.set(6, 11, 7);
+            keyLight.castShadow = true;
+            keyLight.shadow.mapSize.set(1024, 1024);
+            const sc = keyLight.shadow.camera;
+            sc.left = -7; sc.right = 7; sc.top = 7; sc.bottom = -7;
+            scene.add(keyLight);
+            const rimLight = new THREE.DirectionalLight(0xffe7c2, 0.65);
+            rimLight.position.set(-7, 5, -6);
+            scene.add(rimLight);
+            const coolFill = new THREE.DirectionalLight(0xdbeafe, 0.45);
+            coolFill.position.set(-4, 8, 5);
+            scene.add(coolFill);
+
+            const groundGeo = new THREE.PlaneGeometry(40, 40);
+            groundGeo.rotateX(-Math.PI / 2);
+            const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0xe3dacb, roughness: 0.95, metalness: 0, transparent: true, opacity: 0.45 }));
+            ground.position.y = -0.36;
+            ground.receiveShadow = true;
+            scene.add(ground);
+            const grid = new THREE.GridHelper(28, 28, 0xb8b0a2, 0xcfc8bc);
+            grid.position.y = -0.35;
+            scene.add(grid);
+
+            assemblyGroup = new THREE.Group();
+            scene.add(assemblyGroup);
+
+            canvas.addEventListener("pointerdown", e => {
+                isDragging = true;
+                lastX = e.clientX;
+                lastY = e.clientY;
+                canvas.setPointerCapture(e.pointerId);
+            });
+            canvas.addEventListener("pointermove", e => {
+                if (!isDragging) return;
+                orbitTheta -= (e.clientX - lastX) * 0.008;
+                orbitPhi = Math.max(0.22, Math.min(Math.PI / 2 - 0.05, orbitPhi - (e.clientY - lastY) * 0.008));
+                lastX = e.clientX;
+                lastY = e.clientY;
+            });
+            const endDrag = e => {
+                isDragging = false;
+                if (canvas.hasPointerCapture && canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+            };
+            canvas.addEventListener("pointerup", endDrag);
+            canvas.addEventListener("pointercancel", endDrag);
+            canvas.addEventListener("wheel", e => {
+                e.preventDefault();
+                targetRadius = Math.max(4.5, Math.min(18, targetRadius + e.deltaY * 0.005));
+            }, { passive: false });
+            window.addEventListener("resize", handleResize);
+
+            webglReady = true;
+            build3DModel(currentProject);
+            animate3D();
+        }
+
+        function handleResize() {
+            if (!webglReady) return;
+            const container = document.getElementById("scene3d").parentElement;
+            if (!container.clientWidth || !container.clientHeight) return;
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        function updateCameraPosition() {
+            orbitRadius += (targetRadius - orbitRadius) * 0.1;
+            camera.position.x = orbitRadius * Math.sin(orbitPhi) * Math.sin(orbitTheta);
+            camera.position.y = orbitRadius * Math.cos(orbitPhi) + 0.6;
+            camera.position.z = orbitRadius * Math.sin(orbitPhi) * Math.cos(orbitTheta);
+            camera.lookAt(0, 0.3, 0);
+        }
+
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+            const t = clock.getElapsedTime();
+
+            if (isAutoRotate && !isDragging) orbitTheta += 0.004;
+            updateCameraPosition();
+
+            explodeParts.forEach(item => {
+                const target = isExploded ? item.targetY : item.baseY;
+                item.obj.position.y += (target - item.obj.position.y) * 0.1;
+            });
+
+            if (isSimulating) {
+                const phase = (Math.sin(t * 0.7) + 1) / 2;
+                animatedParts.forEach(a => {
+                    switch (a.type) {
+                        case "sweep": a.obj.rotation.y = (a.dir || 1) * Math.sin(t * a.speed) * a.amp; break;
+                        case "spin": a.obj.rotation.y += 0.08; break;
+                        case "gimbalBalance":
+                            a.obj.rotation.x = Math.sin(t * 1.6) * 0.15;
+                            a.obj.rotation.z = Math.cos(t * 1.2) * 0.15;
+                            break;
+                        case "gentleTilt":
+                            a.obj.rotation.z = Math.sin(t * 1.1) * 0.08;
+                            a.obj.rotation.x = Math.cos(t * 0.8) * 0.06;
+                            break;
+                        case "strobe":
+                            a.obj.material.emissiveIntensity = Math.sin(t * Math.PI * 2 * 1.4) > 0.3 ? 1.8 : 0.08;
+                            break;
+                        case "meter": {
+                            const level = Math.floor((Math.sin(t * 0.9) * 0.5 + 0.5) * 5.99);
+                            a.obj.material.emissiveIntensity = a.idx < level ? 1.3 : 0.08;
+                            break;
+                        }
+                        case "papi": {
+                            const white = a.idx < Math.round(phase * 4);
+                            a.obj.material.color.setHex(white ? 0xffffff : 0xef4444);
+                            a.obj.material.emissive.setHex(white ? 0xffffff : 0xef4444);
+                            a.obj.material.emissiveIntensity = 0.9;
+                            break;
+                        }
+                        case "papiKnob": a.obj.rotation.y = -(phase - 0.5) * 2.4; break;
+                        case "pulse":
+                            a.obj.material.emissiveIntensity = 0.1 + Math.pow(Math.max(0, Math.sin(t * Math.PI * 2 * 1.2)), 6) * 1.7;
+                            break;
+                    }
+                });
+            }
+
+            updateWires(false);
+            renderer.render(scene, camera);
+        }
+
+        // Toolbar toggles
+        function setToolbarBtnState(id, active, colorClass) {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+            const keep = btn.className.includes("inline-flex");
+            btn.className = active
+                ? `inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-medium ${colorClass} transition whitespace-nowrap cursor-pointer`
+                : "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-medium text-[#635f59] hover:bg-[#e6e4e0] hover:text-[#2b2a27] border border-transparent transition whitespace-nowrap cursor-pointer";
+            return keep;
+        }
+
+        function toggleAutoRotate() {
+            isAutoRotate = !isAutoRotate;
+            setToolbarBtnState("btnAutoRotate", isAutoRotate, "bg-[#d96b27]/15 text-[#b85318] border border-[#d96b27]/40");
+        }
+
+        function toggleExplodedView() {
+            isExploded = !isExploded;
+            setToolbarBtnState("btnExplode", isExploded, "bg-amber-600/15 text-amber-800 border border-amber-600/40");
+        }
+
+        function toggleLabels() {
+            isLabels = !isLabels;
+            labelSprites.forEach(s => { s.visible = isLabels; });
+            setToolbarBtnState("btnLabels", isLabels, "bg-emerald-600/15 text-emerald-800 border border-emerald-600/40");
+        }
+
+        function toggleWireframe() {
+            isWireframe = !isWireframe;
+            setToolbarBtnState("btnWireframe", isWireframe, "bg-[#3b6ea5]/15 text-[#2d5785] border border-[#3b6ea5]/40");
+            if (!webglReady) return;
+            assemblyGroup.traverse(obj => {
+                if (obj.isMesh && obj.material) {
+                    (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach(m => { m.wireframe = isWireframe; });
+                }
+            });
+        }
+
+        function toggleAnimation() {
+            isSimulating = !isSimulating;
+            const btn = document.getElementById("btnAnimate");
+            btn.querySelector("span").textContent = isSimulating ? "Sim On" : "Sim Off";
+            setToolbarBtnState("btnAnimate", isSimulating, "bg-[#3b6ea5]/15 text-[#2d5785] border border-[#3b6ea5]/40");
+        }
+
+        function resetCameraView() {
+            orbitTheta = 0.72;
+            orbitPhi = 0.92;
+            targetRadius = 9.6;
+        }
+
+        // =====================================================================
+        // 6. UI EVENTS (Search, Modal, Theme)
+        // =====================================================================
+        const searchInput = document.getElementById("searchInput");
+        const clearSearch = document.getElementById("clearSearch");
+        searchInput.addEventListener("input", e => {
+            searchQuery = e.target.value;
+            clearSearch.classList.toggle("hidden", !searchQuery);
+            renderCareerList();
+        });
+        clearSearch.addEventListener("click", () => {
+            searchQuery = "";
+            searchInput.value = "";
+            clearSearch.classList.add("hidden");
+            renderCareerList();
+        });
+
+        const githubModal = document.getElementById("githubModal");
+        function openGithubModal() {
+            githubModal.classList.remove("hidden");
+            githubModal.classList.add("flex");
+        }
+        function closeGithubModal() {
+            githubModal.classList.add("hidden");
+            githubModal.classList.remove("flex");
+        }
+        githubModal.addEventListener("click", e => {
+            if (e.target === githubModal) closeGithubModal();
+        });
+
+        document.getElementById("themeToggle").addEventListener("click", () => {
+            document.documentElement.classList.toggle("dark");
+        });
+
+        // Boot everything
+        window.onload = function () {
+            renderFilters();
+            renderCareerList();
+            updateHUD();
+            renderTabs();
+            try {
+                init3D();
+            } catch (err) {
+                console.error(err);
+                showViewportMessage("The 3D view hit a problem and was turned off. The wiring guide and parts list still work.");
+            }
+        };
+    </script>
+</body>
+</html>
